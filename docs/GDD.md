@@ -100,14 +100,66 @@ Theo yêu cầu đề bài (*"Không cần hình ảnh đẹp, khối màu đơn
 
 ---
 
-## 5. Thiết kế Data-Driven (JSON Level Schema)
+## 5. Extra Mechanics — Chủ đề Bãi Đỗ Xe (Potential / Stretch Goals)
 
-### 5.1. Cơ chế nạp màn không cần sửa code
+> **Phạm vi ưu tiên:** Các cơ chế dưới đây đều bám sát chủ đề **quản lý bãi đỗ xe / hầm gửi xe** (**Potential / Stretch Goals**), chỉ cân nhắc triển khai **sau khi hoàn thiện 100% Core MVP** (đúng luật Car Match, 5 màn data-driven chạy ổn định trên WebGL). Toàn bộ cấu hình mở rộng dùng **optional fields trong JSON** để giữ tương thích ngược 100% với 5 màn cơ bản.
+
+### 5.1. Hệ thống Kiểm soát & Vật cản Bãi đỗ (Parking Lot Mechanics)
+- **Trạm Kiểm Soát / Thanh Chắn Barrier (`Checkpoint / Boom Barrier`):**
+  - Thanh chắn sọc đỏ–trắng chặn 1 ô đường đi hoặc cửa ra của một phân khu bãi đỗ.
+  - *Biến thể đếm lượt (Toll Counter):* Thanh chắn hiển thị số lượt (ví dụ `3`). Mỗi khi có 1 xe rời bãi (hoặc mỗi lần ghép thành công 1 bộ 3), bộ đếm giảm `1`; khi về `0` thanh chắn tự nâng lên mở đường vĩnh viễn.
+  - *Biến thể đóng/mở luân phiên (Alternating Gate):* Thanh chắn đóng–mở xen kẽ sau mỗi lượt chọn xe (`Open ↔ Closed`), buộc người chơi canh đúng nhịp để cho xe chạy qua trạm.
+- **Trạm Quẹt Thẻ Từ / Cổng Vé (`Keycard Booth & Card Gate`):**
+  - Một chiếc xe trên bãi mang biểu tượng **Thẻ từ / Vé VIP (`ticketId`)** gắn liền với một **Cổng Quẹt Thẻ** đang khóa khu vực đỗ sâu bên trong.
+  - Khi người chơi điều xe mang thẻ thoát ra ngoài (mô phỏng hành động quẹt thẻ tại trạm), Cổng Quẹt Thẻ tương ứng bật đèn xanh và mở khóa toàn bộ làn xe phía sau.
+- **Làn Đường Một Chiều (`One-Way Parking Lane`):**
+  - Ô nền vẽ mũi tên sơn vàng (`Up / Down / Left / Right`) giống phân luồng hầm gửi xe: xe chỉ được phép đi qua hoặc rời khỏi ô theo đúng chiều mũi tên (ảnh hưởng trực tiếp tới BFS tìm đường thoát).
+- **Xe Bị Khóa Bánh (`Wheel Clamp / Parking Ticket Lock`):**
+  - Xe đỗ sai quy định bị bảo vệ kẹp khóa bánh với bộ đếm `clampTurns` (ví dụ `2`). Người chơi phải ghép thành công `N` bộ 3 (như nộp phí giải tỏa) hoặc giải phóng các xe kề bên để tháo khóa trước khi xe chạy ra được.
+- **Thang Máy Đỗ Xe Nhiều Tầng (`Car Elevator / Parking Lift`):**
+  - Phiên bản đậm chất bãi đỗ hiện đại của `Tunnel`: đặt ngay giữa bãi, mỗi khi xe trên sàn thang máy rời đi, thang máy nháy đèn rồi nâng chiếc xe tiếp theo từ tầng hầm B1/B2 lên đúng ô đó.
+- **Cổng Soát Vé Theo Màu (`Color-Coded Toll Gate`):**
+  - Một ô lối ra ở viền bãi đỗ gắn đèn màu cụ thể (ví dụ chỉ cho xe `Blue` đi qua); các xe màu khác muốn thoát phải đi vòng sang lối ra tự do khác.
+- **Cọc Tiêu / Rào Chắn Bảo Trì (`Traffic Cone / Bollard — Multi-Hit`):**
+  - Mở rộng của `Crate` theo đúng theme bãi đỗ: khu vực đang bảo trì đặt cọc tiêu cam–trắng (`hp = 1..2`), được dọn đi khi các xe đỗ kế bên lần lượt rời bãi.
+
+### 5.2. Công cụ Điều phối Bãi đỗ (Parking-Themed Boosters)
+- **Lùi Xe (`Reverse / Undo`):** Cho chiếc xe vừa chạy xuống khay lùi về đúng ô đỗ cũ trên bãi (dựa trên `BoardSnapshot` ở tầng Core; giới hạn `1–3` lần/màn).
+- **Xe Cứu Hộ / Xe Cẩu (`Tow Truck / Magnet`):** Điều xe cứu hộ bốc trực tiếp `1–2` xe cùng màu với nhóm đang có trong khay (bất kể bị kẹt sâu bên trong) để chốt ngay bộ 3 giải phóng khay.
+- **Ô Đỗ Tạm Nhân Viên (`Valet VIP Bay`):** Mở thêm `1` ô đỗ tạm bên lề (`+1 temp slot`) để nhân viên Valet giữ hộ 1 xe từ khay khi khay chạm ngưỡng nguy hiểm `6/7`.
+- **Điều Phối Lại Bãi (`Valet Re-Park / Shuffle`):** Sắp xếp lại màu sắc giữa các xe còn trên bãi (giữ nguyên tổng số xe mỗi màu và trạng thái các trạm kiểm soát) để tháo thế bí.
+
+### 5.3. Không khí Bãi đỗ & Trải nghiệm Nâng cao (Atmosphere & Polish)
+- **Chuỗi Thoát Kẹt (`Rush Hour Combo`):** Ghép nhiều bộ 3 liên tiếp tạo combo kèm hiệu ứng âm thanh đặc trưng bãi đỗ (tiếng *bíp* quẹt thẻ, tiếng thanh chắn nâng lên, tiếng động cơ ngắn).
+- **Xếp Hạng Điều Phối (`Valet Rating 1–3 ★`):** Chấm sao dựa trên độ gọn gàng khi giải tỏa bãi (không bấm nhầm xe bị chặn nhiều lần, không cần gọi xe cứu hộ).
+- **Nhân Viên Điều Phối Gợi Ý (`Parking Marshal Hint`):** Highlight xe an toàn nên cho ra tiếp theo nếu người chơi đứng yên lâu.
+- **Chế Độ Biển Số / Ký Hiệu (`License Plate / Colorblind Mode`):** Cho phép bật/tắt ký hiệu `● ■ ▲ ◆ ★ ✚` hoặc mã ngắn (`A/B/C`) trên nóc xe để hỗ trợ người chơi phân biệt màu.
+
+### 5.4. Minh họa mở rộng JSON Schema (Tùy chọn cho Màn 6+)
+```json
+"checkpoints": [
+  { "x": 2, "y": 1, "mode": "Counter", "unlockAfterMatches": 2 },
+  { "x": 4, "y": 2, "mode": "Alternating", "startOpen": false }
+],
+"ticketGates": [
+  { "x": 3, "y": 3, "ticketId": "VIP_A" }
+],
+"oneWayLanes": [
+  { "x": 1, "y": 2, "direction": "Right" }
+]
+```
+*(Nếu file màn chơi không khai báo các mảng trên — như 5 màn cơ bản — game tự coi là rỗng và vận hành bình thường.)*
+
+---
+
+## 6. Thiết kế Data-Driven (JSON Level Schema)
+
+### 6.1. Cơ chế nạp màn không cần sửa code
 - Tất cả file màn chơi đặt tại: `Assets/Resources/Levels/` với quy ước đặt tên `level_01.json`, `level_02.json`, ..., `level_05.json`.
 - Khi khởi động, `LevelRepository` gọi `Resources.LoadAll<TextAsset>("Levels")`, parse JSON bằng `JsonUtility` (hoặc `Newtonsoft.Json`), sau đó sắp xếp tăng dần theo trường `levelId`.
 - **Thêm màn thứ 6:** Chỉ cần tạo file `Assets/Resources/Levels/level_06.json` theo đúng schema bên dưới (không chỉnh sửa bất kỳ script C# hay danh sách hardcoded nào). Menu chọn màn và luồng `Next Level` tự động nhận diện màn 6.
 
-### 5.2. JSON Schema chuẩn cho mỗi màn chơi
+### 6.2. JSON Schema chuẩn cho mỗi màn chơi
 ```json
 {
   "levelId": 1,
@@ -137,7 +189,7 @@ Theo yêu cầu đề bài (*"Không cần hình ảnh đẹp, khối màu đơn
 ```
 *Quy ước tọa độ:* `(0, 0)` là góc **trên-trái** (`x` tăng sang phải `0..width-1`, `y` tăng xuống dưới `0..height-1`) để khi đọc file JSON khớp tự nhiên với bố cục nhìn thấy trên màn hình. `spawnDirection` nhận một trong 4 giá trị: `"Up"`, `"Down"`, `"Left"`, `"Right"`.
 
-### 5.3. Tự động kiểm tra hợp lệ dữ liệu (Level Validation)
+### 6.3. Tự động kiểm tra hợp lệ dữ liệu (Level Validation)
 Mỗi khi nạp màn (và có công cụ Editor Menu `Tools/CarMatch/Validate All Levels`), hệ thống tự động kiểm tra:
 - Tọa độ mọi thực thể nằm trong `[0..width-1, 0..height-1]` và không chồng chéo nhau.
 - Ô xuất hầm (`(x, y) + spawnDirection`) hợp lệ và nằm trong lưới.
@@ -146,7 +198,7 @@ Mỗi khi nạp màn (và có công cụ Editor Menu `Tools/CarMatch/Validate Al
 
 ---
 
-## 6. Kiến trúc Phần mềm (Unity 2D)
+## 7. Kiến trúc Phần mềm (Unity 2D)
 
 Áp dụng mô hình tách biệt rõ ràng **Core Logic (Pure C#)** và **Presentation/View (Unity MonoBehaviour)** để dễ kiểm thử, dễ bảo trì và không phụ thuộc chặt vào Scene:
 
@@ -171,7 +223,7 @@ Assets/Resources/Levels/          # level_01.json .. level_05.json
 
 ---
 
-## 7. Giao diện & Trải nghiệm người dùng (UI / UX)
+## 8. Giao diện & Trải nghiệm người dùng (UI / UX)
 
 - **Tỷ lệ khung hình:** Portrait `9:16` (ví dụ `1080×1920` Canvas Scaler `Scale With Screen Size`), hoạt động tốt trên cả trình duyệt máy tính lẫn điện thoại.
 - **Bố cục màn hình chơi (Main Scene):**
@@ -185,7 +237,7 @@ Assets/Resources/Levels/          # level_01.json .. level_05.json
 
 ---
 
-## 8. Lộ trình Triển khai (Milestones)
+## 9. Lộ trình Triển khai (Milestones)
 
 1. **M1 — Setup & Rules (Hoàn tất):** GitHub repo, Unity MCP, `docs/GDD.md`, `GEMINI.md`, `docs/AI_LOG.md`.
 2. **M2 — Core Logic & Data Schema:** Viết toàn bộ Pure C# Core (`BoardState`, `PathFinder`, `TrayController`, `LevelValidator`, `LevelRepository`) + Unit Test (EditMode).
