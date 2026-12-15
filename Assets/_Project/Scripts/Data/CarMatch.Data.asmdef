@@ -1,0 +1,16 @@
+{
+    "name": "CarMatch.Data",
+    "rootNamespace": "CarMatch.Data",
+    "references": [
+        "CarMatch.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
