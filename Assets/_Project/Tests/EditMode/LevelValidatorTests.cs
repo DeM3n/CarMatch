@@ -148,5 +148,107 @@ namespace CarMatch.Tests
             Assert.IsTrue(parsed.cars[1].isMystery);
             Assert.IsTrue(validation.IsValid, string.Join("; ", validation.Errors));
         }
+
+        [Test]
+        public void ElevatorColorCountsAcrossBoardAndFloors_ValidatedForDivisibilityByThree()
+        {
+            var validLevel = new LevelData
+            {
+                levelId = 10,
+                levelName = "Valid Elevator",
+                width = 4,
+                height = 4,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 1, y = 1, color = "Red" },
+                    new CarSpawnData { x = 2, y = 1, color = "Red" }
+                },
+                elevators = new List<ElevatorSpawnData>
+                {
+                    new ElevatorSpawnData
+                    {
+                        x = 1,
+                        y = 1,
+                        width = 2,
+                        height = 2,
+                        floors = new List<ElevatorFloorData>
+                        {
+                            new ElevatorFloorData
+                            {
+                                cars = new List<ElevatorCarSpawnData>
+                                {
+                                    new ElevatorCarSpawnData { localX = 0, localY = 0, color = "Red" }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            Assert.IsTrue(LevelValidator.Validate(validLevel).IsValid);
+
+            // Adding 1 Blue car makes Blue count = 1 (not divisible by 3) -> must fail
+            validLevel.elevators[0].floors[0].cars.Add(
+                new ElevatorCarSpawnData { localX = 1, localY = 0, color = "Blue" });
+
+            Assert.IsFalse(LevelValidator.Validate(validLevel).IsValid);
+        }
+
+        [Test]
+        public void DarkZoneWithSwitchInsideLockedSelf_FailsValidation()
+        {
+            var invalidLevel = new LevelData
+            {
+                levelId = 11,
+                levelName = "Bad Switch",
+                width = 4,
+                height = 4,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 0, color = "Red" },
+                    new CarSpawnData { x = 2, y = 1, color = "Red" },
+                    new CarSpawnData { x = 3, y = 1, color = "Red" }
+                },
+                darkZones = new List<DarkZoneSpawnData>
+                {
+                    new DarkZoneSpawnData
+                    {
+                        x = 2,
+                        y = 0,
+                        width = 2,
+                        height = 3,
+                        switchX = 2,
+                        switchY = 1,
+                        lockCarsWhileDark = true
+                    }
+                }
+            };
+
+            Assert.IsFalse(LevelValidator.Validate(invalidLevel).IsValid);
+        }
+
+        [Test]
+        public void ColorGateWithInvalidColor_FailsValidation()
+        {
+            var invalidLevel = new LevelData
+            {
+                levelId = 12,
+                levelName = "Bad Gate",
+                width = 3,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 0, color = "Red" },
+                    new CarSpawnData { x = 1, y = 0, color = "Red" },
+                    new CarSpawnData { x = 2, y = 0, color = "Red" }
+                },
+                colorGates = new List<ColorGateSpawnData>
+                {
+                    new ColorGateSpawnData { x = 1, y = 2, allowedColor = "Magenta" }
+                }
+            };
+
+            Assert.IsFalse(LevelValidator.Validate(invalidLevel).IsValid);
+        }
     }
 }

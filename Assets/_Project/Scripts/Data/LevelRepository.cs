@@ -58,6 +58,17 @@ namespace CarMatch.Data
             data.walls ??= new List<CellCoordData>();
             data.crates ??= new List<CellCoordData>();
             data.tunnels ??= new List<TunnelSpawnData>();
+            data.elevators ??= new List<ElevatorSpawnData>();
+            data.darkZones ??= new List<DarkZoneSpawnData>();
+            data.colorGates ??= new List<ColorGateSpawnData>();
+            for (int i = 0; i < data.elevators.Count; i++)
+            {
+                data.elevators[i].floors ??= new List<ElevatorFloorData>();
+                for (int f = 0; f < data.elevators[i].floors.Count; f++)
+                {
+                    data.elevators[i].floors[f].cars ??= new List<ElevatorCarSpawnData>();
+                }
+            }
             if (data.trayCapacity <= 0)
             {
                 data.trayCapacity = 7;

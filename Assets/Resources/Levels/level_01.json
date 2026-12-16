@@ -1,0 +1,24 @@
+{
+  "levelId": 1,
+  "levelName": "Bai Do Dau Tien",
+  "width": 4,
+  "height": 4,
+  "trayCapacity": 7,
+  "cars": [
+    { "x": 1, "y": 0, "color": "Red", "isMystery": false },
+    { "x": 2, "y": 0, "color": "Blue", "isMystery": false },
+    { "x": 0, "y": 1, "color": "Red", "isMystery": false },
+    { "x": 1, "y": 1, "color": "Green", "isMystery": false },
+    { "x": 2, "y": 1, "color": "Red", "isMystery": false },
+    { "x": 3, "y": 1, "color": "Blue", "isMystery": false },
+    { "x": 0, "y": 2, "color": "Green", "isMystery": false },
+    { "x": 1, "y": 2, "color": "Red", "isMystery": false },
+    { "x": 2, "y": 2, "color": "Green", "isMystery": false },
+    { "x": 3, "y": 2, "color": "Red", "isMystery": false },
+    { "x": 1, "y": 3, "color": "Blue", "isMystery": false },
+    { "x": 2, "y": 3, "color": "Red", "isMystery": false }
+  ],
+  "walls": [],
+  "crates": [],
+  "tunnels": []
+}

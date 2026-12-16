@@ -115,5 +115,121 @@ namespace CarMatch.Tests
             Assert.AreEqual(1, move.RevealedMysteryCars.Count);
             Assert.AreEqual(mysteryCar.Id, move.RevealedMysteryCars[0].Id);
         }
+
+        [Test]
+        public void Elevator_TriggersOnlyWhenEntireZoneIsCleared_AndSpawnsNextFloor()
+        {
+            var level = new LevelData
+            {
+                levelId = 3,
+                width = 4,
+                height = 4,
+                cars = new List<CarSpawnData>
+                {
+                    // Two cars sitting on a 2x2 elevator at (1,1)
+                    new CarSpawnData { x = 1, y = 1, color = "Red" },
+                    new CarSpawnData { x = 2, y = 1, color = "Red" },
+                    // One outer car
+                    new CarSpawnData { x = 0, y = 0, color = "Red" }
+                },
+                elevators = new List<ElevatorSpawnData>
+                {
+                    new ElevatorSpawnData
+                    {
+                        x = 1,
+                        y = 1,
+                        width = 2,
+                        height = 2,
+                        floors = new List<ElevatorFloorData>
+                        {
+                            new ElevatorFloorData
+                            {
+                                cars = new List<ElevatorCarSpawnData>
+                                {
+                                    new ElevatorCarSpawnData { localX = 0, localY = 0, color = "Blue" },
+                                    new ElevatorCarSpawnData { localX = 1, localY = 0, color = "Blue" },
+                                    new ElevatorCarSpawnData { localX = 0, localY = 1, color = "Blue" }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            var session = new GameSession(level);
+            Assert.AreEqual(3, session.Board.RemainingElevatorCars);
+            Assert.AreEqual(6, session.TotalRemainingCars);
+
+            // Remove 1st car on elevator -> 1 car still remains on elevator -> must NOT trigger
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(1, 1), out CarModel c1));
+            (MoveResult move1, _) = session.TrySelectCarImmediate(c1.Id);
+            Assert.IsTrue(move1.Success);
+            Assert.AreEqual(0, move1.TriggeredElevators.Count);
+            Assert.AreEqual(3, session.Board.RemainingElevatorCars);
+
+            // Remove 2nd (last) car on elevator -> entire 2x2 zone is empty -> MUST trigger floor B1!
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(2, 1), out CarModel c2));
+            (MoveResult move2, _) = session.TrySelectCarImmediate(c2.Id);
+            Assert.IsTrue(move2.Success);
+            Assert.AreEqual(1, move2.TriggeredElevators.Count);
+            Assert.AreEqual(0, move2.TriggeredElevators[0].RemainingFloorsAfter);
+            Assert.AreEqual(3, move2.TriggeredElevators[0].SpawnedCars.Count);
+            Assert.AreEqual(0, session.Board.RemainingElevatorCars);
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(1, 1), out CarModel spawnedBlue));
+            Assert.AreEqual(CarColor.Blue, spawnedBlue.Color);
+            Assert.AreEqual(GameStatus.Playing, session.Status);
+        }
+
+        [Test]
+        public void DarkZone_HidesAndLocksCarsUntilSwitchCellIsCleared()
+        {
+            var level = new LevelData
+            {
+                levelId = 4,
+                width = 4,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 1, color = "Red" },  // sits on light switch
+                    new CarSpawnData { x = 2, y = 1, color = "Red" },  // inside dark zone
+                    new CarSpawnData { x = 3, y = 1, color = "Red" }   // inside dark zone (on border!)
+                },
+                darkZones = new List<DarkZoneSpawnData>
+                {
+                    new DarkZoneSpawnData
+                    {
+                        x = 2,
+                        y = 0,
+                        width = 2,
+                        height = 3,
+                        switchX = 0,
+                        switchY = 1,
+                        lockCarsWhileDark = true
+                    }
+                }
+            };
+
+            var session = new GameSession(level);
+            Assert.IsFalse(session.Board.DarkZones[0].IsLit);
+
+            // Border car inside dark zone must be hidden AND locked while dark
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(3, 1), out CarModel darkCar));
+            Assert.IsTrue(darkCar.IsHiddenByDarkZone);
+            Assert.IsFalse(darkCar.IsColorVisible);
+            Assert.IsFalse(darkCar.IsMovable);
+            Assert.IsFalse(session.TrySelectCar(darkCar.Id).Success);
+
+            // Clearing car on switch (0, 1) turns lights ON and reveals + unlocks dark zone cars
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(0, 1), out CarModel switchCar));
+            (MoveResult move, _) = session.TrySelectCarImmediate(switchCar.Id);
+
+            Assert.IsTrue(move.Success);
+            Assert.AreEqual(1, move.LitDarkZones.Count);
+            Assert.AreEqual(2, move.LitDarkZones[0].RevealedCars.Count);
+            Assert.IsTrue(session.Board.DarkZones[0].IsLit);
+            Assert.IsFalse(darkCar.IsHiddenByDarkZone);
+            Assert.IsTrue(darkCar.IsColorVisible);
+            Assert.IsTrue(darkCar.IsMovable);
+        }
     }
 }

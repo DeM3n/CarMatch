@@ -1,0 +1,66 @@
+{
+  "levelId": 3,
+  "levelName": "Thang May Tang Ham",
+  "width": 5,
+  "height": 5,
+  "trayCapacity": 7,
+  "cars": [
+    { "x": 2, "y": 0, "color": "Red", "isMystery": false },
+    { "x": 0, "y": 1, "color": "Blue", "isMystery": false },
+    { "x": 4, "y": 1, "color": "Green", "isMystery": false },
+    { "x": 0, "y": 3, "color": "Green", "isMystery": false },
+    { "x": 4, "y": 3, "color": "Yellow", "isMystery": false },
+    { "x": 2, "y": 4, "color": "Red", "isMystery": false },
+
+    { "x": 1, "y": 1, "color": "Blue", "isMystery": false },
+    { "x": 2, "y": 1, "color": "Yellow", "isMystery": false },
+    { "x": 3, "y": 1, "color": "Yellow", "isMystery": false },
+    { "x": 1, "y": 2, "color": "Purple", "isMystery": false },
+    { "x": 2, "y": 2, "color": "Green", "isMystery": false },
+    { "x": 3, "y": 2, "color": "Purple", "isMystery": false },
+    { "x": 1, "y": 3, "color": "Red", "isMystery": false },
+    { "x": 2, "y": 3, "color": "Yellow", "isMystery": false },
+    { "x": 3, "y": 3, "color": "Blue", "isMystery": false }
+  ],
+  "walls": [
+    { "x": 0, "y": 0 },
+    { "x": 4, "y": 0 },
+    { "x": 4, "y": 4 }
+  ],
+  "crates": [],
+  "tunnels": [
+    {
+      "x": 0,
+      "y": 4,
+      "spawnDirection": "Up",
+      "queue": ["Yellow", "Red", "Blue"]
+    }
+  ],
+  "elevators": [
+    {
+      "x": 1,
+      "y": 1,
+      "width": 3,
+      "height": 3,
+      "floors": [
+        {
+          "cars": [
+            { "localX": 0, "localY": 0, "color": "Yellow", "isMystery": false },
+            { "localX": 1, "localY": 0, "color": "Red", "isMystery": false },
+            { "localX": 2, "localY": 0, "color": "Blue", "isMystery": false },
+            { "localX": 0, "localY": 2, "color": "Purple", "isMystery": false },
+            { "localX": 1, "localY": 2, "color": "Green", "isMystery": false },
+            { "localX": 2, "localY": 2, "color": "Red", "isMystery": false }
+          ]
+        },
+        {
+          "cars": [
+            { "localX": 0, "localY": 1, "color": "Green", "isMystery": false },
+            { "localX": 1, "localY": 1, "color": "Blue", "isMystery": false },
+            { "localX": 2, "localY": 1, "color": "Green", "isMystery": false }
+          ]
+        }
+      ]
+    }
+  ]
+}

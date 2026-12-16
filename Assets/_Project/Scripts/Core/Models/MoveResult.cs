@@ -42,6 +42,32 @@ namespace CarMatch.Core
         }
     }
 
+    public class ElevatorTriggerResult
+    {
+        public int ElevatorId { get; }
+        public int RemainingFloorsAfter { get; }
+        public IReadOnlyList<CarModel> SpawnedCars { get; }
+
+        public ElevatorTriggerResult(int elevatorId, int remainingFloorsAfter, IReadOnlyList<CarModel> spawnedCars)
+        {
+            ElevatorId = elevatorId;
+            RemainingFloorsAfter = remainingFloorsAfter;
+            SpawnedCars = spawnedCars ?? new List<CarModel>();
+        }
+    }
+
+    public class DarkZoneLitResult
+    {
+        public int DarkZoneId { get; }
+        public IReadOnlyList<CarModel> RevealedCars { get; }
+
+        public DarkZoneLitResult(int darkZoneId, IReadOnlyList<CarModel> revealedCars)
+        {
+            DarkZoneId = darkZoneId;
+            RevealedCars = revealedCars ?? new List<CarModel>();
+        }
+    }
+
     public class MoveResult
     {
         public bool Success { get; }
@@ -50,6 +76,8 @@ namespace CarMatch.Core
         public IReadOnlyList<GridPos> ExitPath { get; }
         public IReadOnlyList<GridPos> BrokenCrates { get; }
         public IReadOnlyList<CarModel> SpawnedFromTunnels { get; }
+        public IReadOnlyList<ElevatorTriggerResult> TriggeredElevators { get; }
+        public IReadOnlyList<DarkZoneLitResult> LitDarkZones { get; }
         public IReadOnlyList<CarModel> RevealedMysteryCars { get; }
         public TrayInsertResult TrayInsert { get; }
         public GameStatus Status { get; }
@@ -63,7 +91,9 @@ namespace CarMatch.Core
             IReadOnlyList<CarModel> spawnedFromTunnels,
             IReadOnlyList<CarModel> revealedMysteryCars,
             TrayInsertResult trayInsert,
-            GameStatus status)
+            GameStatus status,
+            IReadOnlyList<ElevatorTriggerResult> triggeredElevators = null,
+            IReadOnlyList<DarkZoneLitResult> litDarkZones = null)
         {
             Success = success;
             FailureReason = failureReason;
@@ -71,6 +101,8 @@ namespace CarMatch.Core
             ExitPath = exitPath ?? new List<GridPos>();
             BrokenCrates = brokenCrates ?? new List<GridPos>();
             SpawnedFromTunnels = spawnedFromTunnels ?? new List<CarModel>();
+            TriggeredElevators = triggeredElevators ?? new List<ElevatorTriggerResult>();
+            LitDarkZones = litDarkZones ?? new List<DarkZoneLitResult>();
             RevealedMysteryCars = revealedMysteryCars ?? new List<CarModel>();
             TrayInsert = trayInsert;
             Status = status;
@@ -78,7 +110,7 @@ namespace CarMatch.Core
 
         public static MoveResult Fail(string reason, GameStatus status)
         {
-            return new MoveResult(false, reason, null, null, null, null, null, null, status);
+            return new MoveResult(false, reason, null, null, null, null, null, null, status, null, null);
         }
     }
 

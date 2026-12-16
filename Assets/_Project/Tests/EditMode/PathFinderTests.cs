@@ -94,5 +94,48 @@ namespace CarMatch.Tests
             Assert.AreEqual(new GridPos(3, 3), path[2]);
             Assert.AreEqual(new GridPos(3, 4), path[3]);
         }
+
+        [Test]
+        public void ColorGate_AllowsMatchingColorOnly_AndBlocksOtherColors()
+        {
+            // 3x3 board: center car at (1,1) surrounded by walls on 3 sides and a Red ColorGate at (1,2)
+            var redLevel = new LevelData
+            {
+                levelId = 1,
+                width = 3,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 1, y = 1, color = "Red" },
+                    new CarSpawnData { x = 0, y = 0, color = "Red" },
+                    new CarSpawnData { x = 2, y = 0, color = "Red" }
+                },
+                walls = new List<CellCoordData>
+                {
+                    new CellCoordData { x = 1, y = 0 },
+                    new CellCoordData { x = 0, y = 1 },
+                    new CellCoordData { x = 2, y = 1 }
+                },
+                colorGates = new List<ColorGateSpawnData>
+                {
+                    new ColorGateSpawnData { x = 1, y = 2, allowedColor = "Red" }
+                }
+            };
+
+            var redBoard = new BoardState(redLevel);
+            Assert.IsTrue(redBoard.TryGetBoardCarAt(new GridPos(1, 1), out CarModel redCar));
+            Assert.IsTrue(redCar.IsMovable);
+            Assert.IsTrue(redBoard.TryGetExitPath(redCar.Id, out List<GridPos> path));
+            Assert.AreEqual(new GridPos(1, 2), path[1]);
+
+            // Same board with a Blue car at (1,1) -> blocked by Red ColorGate!
+            redLevel.cars[0].color = "Blue";
+            redLevel.cars[1].color = "Blue";
+            redLevel.cars[2].color = "Blue";
+            var blueBoard = new BoardState(redLevel);
+            Assert.IsTrue(blueBoard.TryGetBoardCarAt(new GridPos(1, 1), out CarModel blueCar));
+            Assert.IsFalse(blueCar.IsMovable);
+            Assert.IsFalse(blueBoard.TryGetExitPath(blueCar.Id, out _));
+        }
     }
 }

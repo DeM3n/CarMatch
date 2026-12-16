@@ -88,15 +88,15 @@ Theo yêu cầu đề bài (*"Không cần hình ảnh đẹp, khối màu đơn
 
 ## 4. Thiết kế 5 Màn chơi Khó dần (Level Progression)
 
-> **Ràng buộc toán học bắt buộc cho MỌI màn:** Tổng số xe của từng màu (trên bàn chơi + trong mọi `Tunnel`) **phải luôn chia hết cho 3** (`count(color) % 3 == 0`).
+> **Ràng buộc toán học bắt buộc cho MỌI màn:** Tổng số xe của từng màu (trên bàn chơi + trong mọi `Tunnel` + các tầng trong `Elevator`) **phải luôn chia hết cho 3** (`count(color) % 3 == 0`).
 
 | Màn | Tên màn | Kích thước lưới | Số màu | Tổng số xe | Cơ chế mới giới thiệu | Mục tiêu thiết kế |
 | :---: | :--- | :---: | :---: | :---: | :--- | :--- |
-| **1** | Bãi Đỗ Đầu Tiên | `4 × 4` | 3 | 12 (4 bộ) | Core loop: mở đường & ghép 3 | Giúp người chơi hiểu luật ngay trong 15 giây đầu, khó thua. |
-| **2** | Hành Lang Hẹp | `5 × 5` | 4 | 18 (6 bộ) | **Wall (Tường)** | Tạo các hốc đỗ xe buộc người chơi phải bóc lớp ngoài hợp lý, bắt đầu phải tính toán sức chứa khay 7 ô. |
-| **3** | Phá Rào Cản | `6 × 5` | 5 | 21 (7 bộ) | **Crate (Thùng gỗ)** | Thùng gỗ chặn các xe quan trọng ở giữa; người chơi phải rút xe kề bên để mở khóa vùng trung tâm. |
-| **4** | Đường Hầm Ngầm | `6 × 6` | 5 | 27 (9 bộ) | **Tunnel (Đường hầm)** | 2 đường hầm liên tục nhả xe mới khi ô cửa hầm trống, buộc người chơi quản lý thứ tự màu linh hoạt. |
-| **5** | Giờ Cao Điểm | `6 × 6` | 6 | 33 (11 bộ) | **Mystery Car (`?`)** + kết hợp tất cả | Đầy đủ Wall + Crate + Tunnel + xe ẩn màu `?`; độ khó cao, dễ tràn khay nếu chọn bừa. |
+| **1** | Bãi Đỗ Đầu Tiên | `4 × 4` | 3 | 12 (4 bộ) | Core loop: mở đường & ghép 3 | Giúp người chơi hiểu luật tương tác ngay trong 15 giây đầu, khó thua. |
+| **2** | Hầm Ngầm Và Thùng Gỗ | `5 × 5` | 4 | 18 (6 bộ) | **Tunnel (Đường hầm)** + **Crate (Thùng gỗ)** | Giới thiệu phá thùng gỗ kề cạnh và đường hầm nhả xe mới khi ô cửa hầm trống. |
+| **3** | Thang Máy Tầng Hầm | `5 × 5` | 5 | 27 (9 bộ) | **Car Elevator (`3×3` nhiều tầng)** + **Tunnel (`Up`)** + **Wall** | Sàn thang máy `3×3` chứa 2 tầng hầm xe bên dưới kết hợp đường hầm hướng lên; dọn sạch sàn `3×3` để lấy tầng xe mới lên. |
+| **4** | Tầng Hầm Mất Điện | `6 × 5` | 5 | 24 (8 bộ) | **Dark Zone & Light Switch (Khu tối & Công tắc đèn)** + Tunnel (`Left`) + Crate | Khu vực tầng hầm bên phải mất điện (tối đen, ẩn màu & khóa tương tác); giải phóng xe đè lên ô Công tắc đèn để bật sáng toàn khu vực. |
+| **5** | Giờ Cao Điểm | `6 × 6` | 6 | 30 (10 bộ) | **Cổng Soát Vé Theo Màu (`ColorGate`)** + tổng hợp tất cả | Kết hợp đủ Wall + Crate + Tunnel (`Right`) + Elevator (`2×2`) + DarkZone/LightSwitch + 2 ColorGate (`Red`, `Orange`); thử thách tổng hợp cao nhất. |
 
 ---
 

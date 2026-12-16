@@ -66,6 +66,21 @@ namespace CarMatch.Core
                 }
             }
 
+            if (level.colorGates != null)
+            {
+                for (int i = 0; i < level.colorGates.Count; i++)
+                {
+                    ColorGateSpawnData gate = level.colorGates[i];
+                    GridPos pos = new GridPos(gate.x, gate.y);
+                    ValidatePosition(pos, level.width, level.height, CellType.ColorGate, occupied, result);
+
+                    if (!CarColorParser.TryParse(gate.allowedColor, out _))
+                    {
+                        result.Errors.Add($"ColorGate at {pos} has invalid allowedColor '{gate.allowedColor}'.");
+                    }
+                }
+            }
+
             var parsedTunnels = new List<(GridPos pos, GridPos spawnCell)>();
             if (level.tunnels != null)
             {
@@ -134,13 +149,171 @@ namespace CarMatch.Core
                 }
             }
 
+            var elevatorCells = new HashSet<GridPos>();
+            if (level.elevators != null)
+            {
+                for (int i = 0; i < level.elevators.Count; i++)
+                {
+                    ElevatorSpawnData elevator = level.elevators[i];
+                    if (elevator.width < 1 || elevator.height < 1)
+                    {
+                        result.Errors.Add(
+                            $"Elevator {i + 1} at ({elevator.x}, {elevator.y}) has invalid size {elevator.width}x{elevator.height}.");
+                        continue;
+                    }
+
+                    bool boundsValid = true;
+                    for (int dy = 0; dy < elevator.height; dy++)
+                    {
+                        for (int dx = 0; dx < elevator.width; dx++)
+                        {
+                            GridPos cell = new GridPos(elevator.x + dx, elevator.y + dy);
+                            if (!IsInBounds(cell, level.width, level.height))
+                            {
+                                result.Errors.Add($"Elevator {i + 1} cell {cell} is out of bounds.");
+                                boundsValid = false;
+                                continue;
+                            }
+
+                            if (!elevatorCells.Add(cell))
+                            {
+                                result.Errors.Add($"Elevator {i + 1} overlaps another elevator at {cell}.");
+                            }
+
+                            if (occupied.TryGetValue(cell, out CellType occupant)
+                                && (occupant == CellType.Wall || occupant == CellType.Crate || occupant == CellType.Tunnel || occupant == CellType.ColorGate))
+                            {
+                                result.Errors.Add(
+                                    $"Elevator {i + 1} cell {cell} cannot contain {occupant}.");
+                            }
+                        }
+                    }
+
+                    if (!boundsValid)
+                    {
+                        continue;
+                    }
+
+                    if (elevator.floors == null || elevator.floors.Count == 0)
+                    {
+                        result.Warnings.Add($"Elevator {i + 1} at ({elevator.x}, {elevator.y}) has no underground floors.");
+                    }
+                    else
+                    {
+                        for (int f = 0; f < elevator.floors.Count; f++)
+                        {
+                            ElevatorFloorData floor = elevator.floors[f];
+                            if (floor?.cars == null || floor.cars.Count == 0)
+                            {
+                                result.Errors.Add($"Elevator {i + 1} floor {f} has no cars.");
+                                continue;
+                            }
+
+                            var floorPositions = new HashSet<GridPos>();
+                            for (int c = 0; c < floor.cars.Count; c++)
+                            {
+                                ElevatorCarSpawnData car = floor.cars[c];
+                                if (car.localX < 0 || car.localX >= elevator.width
+                                    || car.localY < 0 || car.localY >= elevator.height)
+                                {
+                                    result.Errors.Add(
+                                        $"Elevator {i + 1} floor {f} car at local ({car.localX}, {car.localY}) is outside {elevator.width}x{elevator.height}.");
+                                    continue;
+                                }
+
+                                GridPos localPos = new GridPos(car.localX, car.localY);
+                                if (!floorPositions.Add(localPos))
+                                {
+                                    result.Errors.Add(
+                                        $"Elevator {i + 1} floor {f} has duplicate car at local {localPos}.");
+                                }
+
+                                if (!CarColorParser.TryParse(car.color, out CarColor color))
+                                {
+                                    result.Errors.Add(
+                                        $"Elevator {i + 1} floor {f} has invalid color '{car.color}'.");
+                                }
+                                else
+                                {
+                                    IncrementColor(colorCounts, color);
+                                    totalCars++;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (level.darkZones != null)
+            {
+                var darkCells = new HashSet<GridPos>();
+                for (int i = 0; i < level.darkZones.Count; i++)
+                {
+                    DarkZoneSpawnData zone = level.darkZones[i];
+                    if (zone.width < 1 || zone.height < 1)
+                    {
+                        result.Errors.Add(
+                            $"DarkZone {i + 1} at ({zone.x}, {zone.y}) has invalid size {zone.width}x{zone.height}.");
+                        continue;
+                    }
+
+                    bool boundsValid = true;
+                    for (int dy = 0; dy < zone.height; dy++)
+                    {
+                        for (int dx = 0; dx < zone.width; dx++)
+                        {
+                            GridPos cell = new GridPos(zone.x + dx, zone.y + dy);
+                            if (!IsInBounds(cell, level.width, level.height))
+                            {
+                                result.Errors.Add($"DarkZone {i + 1} cell {cell} is out of bounds.");
+                                boundsValid = false;
+                                continue;
+                            }
+
+                            if (!darkCells.Add(cell))
+                            {
+                                result.Errors.Add($"DarkZone {i + 1} overlaps another dark zone at {cell}.");
+                            }
+                        }
+                    }
+
+                    GridPos switchPos = new GridPos(zone.switchX, zone.switchY);
+                    if (!IsInBounds(switchPos, level.width, level.height))
+                    {
+                        result.Errors.Add($"DarkZone {i + 1} switch {switchPos} is out of bounds.");
+                    }
+                    else
+                    {
+                        if (occupied.TryGetValue(switchPos, out CellType switchOccupant)
+                            && (switchOccupant == CellType.Wall || switchOccupant == CellType.Tunnel || switchOccupant == CellType.ColorGate))
+                        {
+                            result.Errors.Add(
+                                $"DarkZone {i + 1} switch {switchPos} cannot be on permanent obstacle {switchOccupant}.");
+                        }
+
+                        if (boundsValid && zone.lockCarsWhileDark
+                            && switchPos.X >= zone.x && switchPos.X < zone.x + zone.width
+                            && switchPos.Y >= zone.y && switchPos.Y < zone.y + zone.height)
+                        {
+                            result.Errors.Add(
+                                $"DarkZone {i + 1} has lockCarsWhileDark=true so its switch {switchPos} cannot be inside itself.");
+                        }
+                    }
+                }
+            }
+
             for (int i = 0; i < parsedTunnels.Count; i++)
             {
                 (GridPos pos, GridPos spawnCell) = parsedTunnels[i];
                 if (occupied.TryGetValue(spawnCell, out CellType occupant)
-                    && (occupant == CellType.Wall || occupant == CellType.Tunnel))
+                    && (occupant == CellType.Wall || occupant == CellType.Tunnel || occupant == CellType.ColorGate))
                 {
                     result.Errors.Add($"Tunnel at {pos} points to permanently blocked cell {spawnCell} ({occupant}).");
+                }
+
+                if (elevatorCells.Contains(spawnCell))
+                {
+                    result.Errors.Add($"Tunnel at {pos} spawnCell {spawnCell} cannot overlap an elevator zone.");
                 }
             }
 

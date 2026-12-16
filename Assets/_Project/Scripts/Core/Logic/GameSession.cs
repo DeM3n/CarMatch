@@ -11,7 +11,7 @@ namespace CarMatch.Core
         public GameStatus Status { get; private set; }
         public int MoveCount { get; private set; }
 
-        public int TotalRemainingCars => Board.RemainingCarsOnBoardAndTunnels + Tray.Count;
+        public int TotalRemainingCars => Board.RemainingCarsOutsideTray + Tray.Count;
 
         public GameSession(LevelData levelData)
         {
@@ -44,6 +44,8 @@ namespace CarMatch.Core
                 out List<GridPos> exitPath,
                 out List<GridPos> brokenCrates,
                 out List<CarModel> spawnedFromTunnels,
+                out List<ElevatorTriggerResult> triggeredElevators,
+                out List<DarkZoneLitResult> litDarkZones,
                 out List<CarModel> revealedMysteryCars))
             {
                 return MoveResult.Fail("Car has no clear exit path or is unavailable.", Status);
@@ -63,7 +65,9 @@ namespace CarMatch.Core
                 spawnedFromTunnels: spawnedFromTunnels,
                 revealedMysteryCars: revealedMysteryCars,
                 trayInsert: insertResult,
-                status: Status);
+                status: Status,
+                triggeredElevators: triggeredElevators,
+                litDarkZones: litDarkZones);
         }
 
         public ArrivalResult NotifyCarArrivedInTray(int carId)
@@ -107,7 +111,7 @@ namespace CarMatch.Core
                 return;
             }
 
-            if (Board.RemainingCarsOnBoardAndTunnels == 0 && Tray.Count == 0)
+            if (Board.RemainingCarsOutsideTray == 0 && Tray.Count == 0)
             {
                 Status = GameStatus.Won;
                 return;
@@ -119,7 +123,7 @@ namespace CarMatch.Core
                 return;
             }
 
-            if (Board.RemainingCarsOnBoardAndTunnels > 0
+            if (Board.RemainingCarsOutsideTray > 0
                 && !Board.HasAnyMovableCar
                 && Tray.PendingArrivalCount == 0
                 && !Tray.HasArrivedMatch())

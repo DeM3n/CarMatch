@@ -19,6 +19,9 @@ namespace CarMatch.Core
         private readonly HashSet<GridPos> _walls = new HashSet<GridPos>();
         private readonly HashSet<GridPos> _crates = new HashSet<GridPos>();
         private readonly List<TunnelModel> _tunnels = new List<TunnelModel>();
+        private readonly List<ElevatorModel> _elevators = new List<ElevatorModel>();
+        private readonly List<DarkZoneModel> _darkZones = new List<DarkZoneModel>();
+        private readonly Dictionary<GridPos, ColorGateModel> _colorGates = new Dictionary<GridPos, ColorGateModel>();
 
         private int _nextCarId = 1;
 
@@ -28,6 +31,9 @@ namespace CarMatch.Core
         public IReadOnlyCollection<GridPos> Walls => _walls;
         public IReadOnlyCollection<GridPos> Crates => _crates;
         public IReadOnlyList<TunnelModel> Tunnels => _tunnels;
+        public IReadOnlyList<ElevatorModel> Elevators => _elevators;
+        public IReadOnlyList<DarkZoneModel> DarkZones => _darkZones;
+        public IReadOnlyCollection<ColorGateModel> ColorGates => _colorGates.Values;
 
         public int RemainingTunnelCars
         {
@@ -42,7 +48,21 @@ namespace CarMatch.Core
             }
         }
 
+        public int RemainingElevatorCars
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < _elevators.Count; i++)
+                {
+                    total += _elevators[i].RemainingCarCount;
+                }
+                return total;
+            }
+        }
+
         public int RemainingCarsOnBoardAndTunnels => _boardCarsByPos.Count + RemainingTunnelCars;
+        public int RemainingCarsOutsideTray => _boardCarsByPos.Count + RemainingTunnelCars + RemainingElevatorCars;
 
         public bool HasAnyMovableCar
         {
@@ -108,6 +128,11 @@ namespace CarMatch.Core
             return _boardCarsByPos.TryGetValue(pos, out car);
         }
 
+        public bool TryGetColorGateAt(GridPos pos, out ColorGateModel gate)
+        {
+            return _colorGates.TryGetValue(pos, out gate);
+        }
+
         public bool TryGetExitPath(int carId, out List<GridPos> path)
         {
             path = null;
@@ -121,7 +146,12 @@ namespace CarMatch.Core
                 return false;
             }
 
-            return PathFinder.TryFindExitPath(this, car.Position, out path);
+            if (IsLockedByDarkZone(car.Position))
+            {
+                return false;
+            }
+
+            return PathFinder.TryFindExitPath(this, car.Position, out path, car.Color);
         }
 
         internal bool TryRemoveCarAndUpdate(
@@ -130,12 +160,16 @@ namespace CarMatch.Core
             out List<GridPos> exitPath,
             out List<GridPos> brokenCrates,
             out List<CarModel> spawnedFromTunnels,
+            out List<ElevatorTriggerResult> triggeredElevators,
+            out List<DarkZoneLitResult> litDarkZones,
             out List<CarModel> revealedMysteryCars)
         {
             removedCar = null;
             exitPath = null;
             brokenCrates = new List<GridPos>();
             spawnedFromTunnels = new List<CarModel>();
+            triggeredElevators = new List<ElevatorTriggerResult>();
+            litDarkZones = new List<DarkZoneLitResult>();
             revealedMysteryCars = new List<CarModel>();
 
             if (!_allCarsById.TryGetValue(carId, out CarModel car) || car.IsInTray || car.IsCleared)
@@ -143,7 +177,12 @@ namespace CarMatch.Core
                 return false;
             }
 
-            if (!PathFinder.TryFindExitPath(this, car.Position, out exitPath))
+            if (IsLockedByDarkZone(car.Position))
+            {
+                return false;
+            }
+
+            if (!PathFinder.TryFindExitPath(this, car.Position, out exitPath, car.Color))
             {
                 return false;
             }
@@ -153,11 +192,14 @@ namespace CarMatch.Core
             _grid[oldPos.X, oldPos.Y] = CellType.Empty;
             car.IsInTray = true;
             car.IsMovable = false;
+            car.IsHiddenByDarkZone = false;
             car.IsRevealed = true;
             removedCar = car;
 
             BreakAdjacentCrates(oldPos, brokenCrates);
             SpawnFromEligibleTunnels(spawnedFromTunnels);
+            TriggerClearedElevators(triggeredElevators);
+            UpdateDarkZoneLighting(litDarkZones);
             RecalculateMovabilityAndMystery(revealedMysteryCars);
 
             return true;
@@ -193,6 +235,24 @@ namespace CarMatch.Core
                     EnsureEmptyForInit(pos);
                     _grid[pos.X, pos.Y] = CellType.Crate;
                     _crates.Add(pos);
+                }
+            }
+
+            if (levelData.colorGates != null)
+            {
+                for (int i = 0; i < levelData.colorGates.Count; i++)
+                {
+                    ColorGateSpawnData data = levelData.colorGates[i];
+                    GridPos pos = new GridPos(data.x, data.y);
+                    EnsureEmptyForInit(pos);
+
+                    if (!CarColorParser.TryParse(data.allowedColor, out CarColor allowedColor))
+                    {
+                        throw new ArgumentException($"Invalid colorGate allowedColor '{data.allowedColor}' at {pos}.");
+                    }
+
+                    _grid[pos.X, pos.Y] = CellType.ColorGate;
+                    _colorGates[pos] = new ColorGateModel(pos, allowedColor);
                 }
             }
 
@@ -250,7 +310,81 @@ namespace CarMatch.Core
                 }
             }
 
+            if (levelData.elevators != null)
+            {
+                for (int i = 0; i < levelData.elevators.Count; i++)
+                {
+                    ElevatorSpawnData data = levelData.elevators[i];
+                    GridPos origin = new GridPos(data.x, data.y);
+                    if (data.width <= 0 || data.height <= 0
+                        || !IsInBounds(origin)
+                        || !IsInBounds(new GridPos(data.x + data.width - 1, data.y + data.height - 1)))
+                    {
+                        throw new ArgumentOutOfRangeException(
+                            nameof(levelData),
+                            $"Elevator at {origin} ({data.width}x{data.height}) is out of bounds.");
+                    }
+
+                    var parsedFloors = new List<List<ElevatorCarSpec>>();
+                    if (data.floors != null)
+                    {
+                        for (int f = 0; f < data.floors.Count; f++)
+                        {
+                            ElevatorFloorData floorData = data.floors[f];
+                            var floorSpecs = new List<ElevatorCarSpec>();
+                            if (floorData?.cars != null)
+                            {
+                                for (int c = 0; c < floorData.cars.Count; c++)
+                                {
+                                    ElevatorCarSpawnData carData = floorData.cars[c];
+                                    if (!CarColorParser.TryParse(carData.color, out CarColor color))
+                                    {
+                                        throw new ArgumentException(
+                                            $"Invalid elevator car color '{carData.color}' in elevator {i + 1} floor {f}.");
+                                    }
+
+                                    GridPos worldPos = new GridPos(data.x + carData.localX, data.y + carData.localY);
+                                    floorSpecs.Add(new ElevatorCarSpec(worldPos, color, carData.isMystery));
+                                }
+                            }
+                            parsedFloors.Add(floorSpecs);
+                        }
+                    }
+
+                    _elevators.Add(new ElevatorModel(i + 1, origin, data.width, data.height, parsedFloors));
+                }
+            }
+
+            if (levelData.darkZones != null)
+            {
+                for (int i = 0; i < levelData.darkZones.Count; i++)
+                {
+                    DarkZoneSpawnData data = levelData.darkZones[i];
+                    GridPos origin = new GridPos(data.x, data.y);
+                    GridPos switchPos = new GridPos(data.switchX, data.switchY);
+                    if (data.width <= 0 || data.height <= 0
+                        || !IsInBounds(origin)
+                        || !IsInBounds(new GridPos(data.x + data.width - 1, data.y + data.height - 1))
+                        || !IsInBounds(switchPos))
+                    {
+                        throw new ArgumentOutOfRangeException(
+                            nameof(levelData),
+                            $"DarkZone {i + 1} at {origin} ({data.width}x{data.height}) with switch {switchPos} is out of bounds.");
+                    }
+
+                    _darkZones.Add(new DarkZoneModel(
+                        i + 1,
+                        origin,
+                        data.width,
+                        data.height,
+                        switchPos,
+                        data.lockCarsWhileDark));
+                }
+            }
+
             SpawnFromEligibleTunnels(null);
+            TriggerClearedElevators(null);
+            UpdateDarkZoneLighting(null);
             RecalculateMovabilityAndMystery(null);
         }
 
@@ -324,11 +458,117 @@ namespace CarMatch.Core
             } while (spawnedAny);
         }
 
+        private void TriggerClearedElevators(List<ElevatorTriggerResult> triggered)
+        {
+            for (int i = 0; i < _elevators.Count; i++)
+            {
+                ElevatorModel elevator = _elevators[i];
+                while (elevator.RemainingFloors > 0 && IsElevatorZoneEmpty(elevator))
+                {
+                    if (!elevator.TryDequeueFloor(out List<ElevatorCarSpec> floorCars))
+                    {
+                        break;
+                    }
+
+                    var spawnedCars = new List<CarModel>(floorCars.Count);
+                    for (int c = 0; c < floorCars.Count; c++)
+                    {
+                        ElevatorCarSpec spec = floorCars[c];
+                        if (IsInBounds(spec.WorldPos) && _grid[spec.WorldPos.X, spec.WorldPos.Y] == CellType.Empty)
+                        {
+                            spawnedCars.Add(SpawnCar(spec.WorldPos, spec.Color, spec.IsMystery));
+                        }
+                    }
+
+                    triggered?.Add(new ElevatorTriggerResult(elevator.Id, elevator.RemainingFloors, spawnedCars));
+                }
+            }
+        }
+
+        private bool IsElevatorZoneEmpty(ElevatorModel elevator)
+        {
+            for (int dy = 0; dy < elevator.Height; dy++)
+            {
+                for (int dx = 0; dx < elevator.Width; dx++)
+                {
+                    if (_grid[elevator.Origin.X + dx, elevator.Origin.Y + dy] != CellType.Empty)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        private void UpdateDarkZoneLighting(List<DarkZoneLitResult> litZones)
+        {
+            for (int i = 0; i < _darkZones.Count; i++)
+            {
+                DarkZoneModel zone = _darkZones[i];
+                if (zone.IsLit)
+                {
+                    continue;
+                }
+
+                if (_grid[zone.SwitchPos.X, zone.SwitchPos.Y] == CellType.Empty)
+                {
+                    zone.IsLit = true;
+                    var revealedCars = new List<CarModel>();
+                    foreach (CarModel car in _boardCarsByPos.Values)
+                    {
+                        if (zone.Contains(car.Position))
+                        {
+                            car.IsHiddenByDarkZone = false;
+                            revealedCars.Add(car);
+                        }
+                    }
+
+                    litZones?.Add(new DarkZoneLitResult(zone.Id, revealedCars));
+                }
+            }
+        }
+
+        private bool IsInUnlitDarkZone(GridPos pos, out bool isLocked)
+        {
+            isLocked = false;
+            bool inDark = false;
+            for (int i = 0; i < _darkZones.Count; i++)
+            {
+                DarkZoneModel zone = _darkZones[i];
+                if (!zone.IsLit && zone.Contains(pos))
+                {
+                    inDark = true;
+                    if (zone.LockCarsWhileDark)
+                    {
+                        isLocked = true;
+                    }
+                }
+            }
+
+            return inDark;
+        }
+
+        private bool IsLockedByDarkZone(GridPos pos)
+        {
+            IsInUnlitDarkZone(pos, out bool isLocked);
+            return isLocked;
+        }
+
         private void RecalculateMovabilityAndMystery(List<CarModel> newlyRevealed)
         {
             foreach (CarModel car in _boardCarsByPos.Values)
             {
-                bool movable = PathFinder.HasExitPath(this, car.Position);
+                bool inUnlitDark = IsInUnlitDarkZone(car.Position, out bool lockedByDark);
+                car.IsHiddenByDarkZone = inUnlitDark;
+
+                if (lockedByDark)
+                {
+                    car.IsMovable = false;
+                    continue;
+                }
+
+                bool movable = PathFinder.HasExitPath(this, car.Position, car.Color);
                 car.IsMovable = movable;
 
                 if (movable && car.IsMystery && !car.IsRevealed)

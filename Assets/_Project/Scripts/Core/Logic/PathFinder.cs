@@ -12,12 +12,16 @@ namespace CarMatch.Core
             Direction.Right
         };
 
-        public static bool HasExitPath(BoardState board, GridPos start)
+        public static bool HasExitPath(BoardState board, GridPos start, CarColor? carColor = null)
         {
-            return TryFindExitPath(board, start, out _);
+            return TryFindExitPath(board, start, out _, carColor);
         }
 
-        public static bool TryFindExitPath(BoardState board, GridPos start, out List<GridPos> path)
+        public static bool TryFindExitPath(
+            BoardState board,
+            GridPos start,
+            out List<GridPos> path,
+            CarColor? carColor = null)
         {
             path = null;
             if (board == null || !board.IsInBounds(start))
@@ -52,7 +56,7 @@ namespace CarMatch.Core
                         continue;
                     }
 
-                    if (board.GetCell(next) != CellType.Empty)
+                    if (!CanPassCell(board, next, carColor))
                     {
                         continue;
                     }
@@ -68,6 +72,23 @@ namespace CarMatch.Core
 
                     queue.Enqueue(next);
                 }
+            }
+
+            return false;
+        }
+
+        private static bool CanPassCell(BoardState board, GridPos cellPos, CarColor? carColor)
+        {
+            CellType cell = board.GetCell(cellPos);
+            if (cell == CellType.Empty)
+            {
+                return true;
+            }
+
+            if (cell == CellType.ColorGate && carColor.HasValue
+                && board.TryGetColorGateAt(cellPos, out ColorGateModel gate))
+            {
+                return gate.AllowedColor == carColor.Value;
             }
 
             return false;

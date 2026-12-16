@@ -6,7 +6,8 @@ namespace CarMatch.Core
         Car,
         Wall,
         Crate,
-        Tunnel
+        Tunnel,
+        ColorGate
     }
 
     public enum GameStatus

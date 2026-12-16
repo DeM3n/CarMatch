@@ -15,6 +15,54 @@ namespace CarMatch.Core
         public List<CellCoordData> walls = new List<CellCoordData>();
         public List<CellCoordData> crates = new List<CellCoordData>();
         public List<TunnelSpawnData> tunnels = new List<TunnelSpawnData>();
+        public List<ElevatorSpawnData> elevators = new List<ElevatorSpawnData>();
+        public List<DarkZoneSpawnData> darkZones = new List<DarkZoneSpawnData>();
+        public List<ColorGateSpawnData> colorGates = new List<ColorGateSpawnData>();
+    }
+
+    [Serializable]
+    public class ColorGateSpawnData
+    {
+        public int x;
+        public int y;
+        public string allowedColor;
+    }
+
+    [Serializable]
+    public class DarkZoneSpawnData
+    {
+        public int x;
+        public int y;
+        public int width;
+        public int height;
+        public int switchX;
+        public int switchY;
+        public bool lockCarsWhileDark = true;
+    }
+
+    [Serializable]
+    public class ElevatorSpawnData
+    {
+        public int x;
+        public int y;
+        public int width;
+        public int height;
+        public List<ElevatorFloorData> floors = new List<ElevatorFloorData>();
+    }
+
+    [Serializable]
+    public class ElevatorFloorData
+    {
+        public List<ElevatorCarSpawnData> cars = new List<ElevatorCarSpawnData>();
+    }
+
+    [Serializable]
+    public class ElevatorCarSpawnData
+    {
+        public int localX;
+        public int localY;
+        public string color;
+        public bool isMystery;
     }
 
     [Serializable]
