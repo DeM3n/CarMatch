@@ -56,7 +56,7 @@ namespace CarMatch.Data
 
             data.cars ??= new List<CarSpawnData>();
             data.walls ??= new List<CellCoordData>();
-            data.crates ??= new List<CellCoordData>();
+            data.crates ??= new List<CrateSpawnData>();
             data.tunnels ??= new List<TunnelSpawnData>();
             data.elevators ??= new List<ElevatorSpawnData>();
             data.darkZones ??= new List<DarkZoneSpawnData>();

@@ -3,7 +3,11 @@
     "rootNamespace": "CarMatch.Editor",
     "references": [
         "CarMatch.Core",
-        "CarMatch.Data"
+        "CarMatch.Data",
+        "CarMatch.Gameplay",
+        "CarMatch.UI",
+        "UnityEngine.UI",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

@@ -7,7 +7,7 @@ namespace CarMatch.Tests
     public class PathFinderTests
     {
         [Test]
-        public void BorderCar_HasImmediateSingleCellExitPath()
+        public void BottomEdgeCar_HasImmediateSingleCellExitPath()
         {
             var level = new LevelData
             {
@@ -16,18 +16,46 @@ namespace CarMatch.Tests
                 height = 3,
                 cars = new List<CarSpawnData>
                 {
-                    new CarSpawnData { x = 0, y = 1, color = "Red" },
-                    new CarSpawnData { x = 1, y = 1, color = "Red" },
-                    new CarSpawnData { x = 2, y = 1, color = "Red" }
+                    new CarSpawnData { x = 0, y = 2, color = "Red" },
+                    new CarSpawnData { x = 1, y = 2, color = "Red" },
+                    new CarSpawnData { x = 2, y = 2, color = "Red" }
                 }
             };
 
             var board = new BoardState(level);
-            bool found = PathFinder.TryFindExitPath(board, new GridPos(0, 1), out List<GridPos> path);
+            bool found = PathFinder.TryFindExitPath(board, new GridPos(1, 2), out List<GridPos> path);
 
             Assert.IsTrue(found);
             Assert.AreEqual(1, path.Count);
-            Assert.AreEqual(new GridPos(0, 1), path[0]);
+            Assert.AreEqual(new GridPos(1, 2), path[0]);
+        }
+
+        [Test]
+        public void TopEdgeCarBlockedFromBottom_CannotExitThroughTopWall()
+        {
+            var level = new LevelData
+            {
+                levelId = 1,
+                width = 3,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 1, y = 0, color = "Red" },
+                    new CarSpawnData { x = 0, y = 2, color = "Red" },
+                    new CarSpawnData { x = 2, y = 2, color = "Red" }
+                },
+                walls = new List<CellCoordData>
+                {
+                    new CellCoordData { x = 0, y = 1 },
+                    new CellCoordData { x = 1, y = 1 },
+                    new CellCoordData { x = 2, y = 1 }
+                }
+            };
+
+            var board = new BoardState(level);
+            Assert.IsTrue(board.TryGetBoardCarAt(new GridPos(1, 0), out CarModel topCar));
+            Assert.IsFalse(topCar.IsMovable);
+            Assert.IsFalse(PathFinder.HasExitPath(board, new GridPos(1, 0)));
         }
 
         [Test]
@@ -136,6 +164,47 @@ namespace CarMatch.Tests
             Assert.IsTrue(blueBoard.TryGetBoardCarAt(new GridPos(1, 1), out CarModel blueCar));
             Assert.IsFalse(blueCar.IsMovable);
             Assert.IsFalse(blueBoard.TryGetExitPath(blueCar.Id, out _));
+        }
+
+        [Test]
+        public void SideWallColorGate_ActsAsExitOnlyForMatchingColor()
+        {
+            // 3x3 board: center car at (1,1) walled off from bottom, with a Red ColorGate on the LEFT border (0,1)
+            var level = new LevelData
+            {
+                levelId = 1,
+                width = 3,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 1, y = 1, color = "Red" },
+                    new CarSpawnData { x = 0, y = 2, color = "Red" },
+                    new CarSpawnData { x = 2, y = 2, color = "Red" }
+                },
+                walls = new List<CellCoordData>
+                {
+                    new CellCoordData { x = 1, y = 0 },
+                    new CellCoordData { x = 2, y = 1 },
+                    new CellCoordData { x = 1, y = 2 }
+                },
+                colorGates = new List<ColorGateSpawnData>
+                {
+                    new ColorGateSpawnData { x = 0, y = 1, allowedColor = "Red" }
+                }
+            };
+
+            var redBoard = new BoardState(level);
+            Assert.IsTrue(redBoard.TryGetBoardCarAt(new GridPos(1, 1), out CarModel redCar));
+            Assert.IsTrue(redCar.IsMovable);
+            Assert.IsTrue(redBoard.TryGetExitPath(redCar.Id, out List<GridPos> path));
+            Assert.AreEqual(new GridPos(0, 1), path[path.Count - 1]);
+
+            level.cars[0].color = "Blue";
+            level.cars[1].color = "Blue";
+            level.cars[2].color = "Blue";
+            var blueBoard = new BoardState(level);
+            Assert.IsTrue(blueBoard.TryGetBoardCarAt(new GridPos(1, 1), out CarModel blueCar));
+            Assert.IsFalse(blueCar.IsMovable);
         }
     }
 }

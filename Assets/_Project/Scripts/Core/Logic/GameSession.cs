@@ -43,7 +43,9 @@ namespace CarMatch.Core
                 out CarModel car,
                 out List<GridPos> exitPath,
                 out List<GridPos> brokenCrates,
+                out List<CarModel> spawnedFromCrates,
                 out List<CarModel> spawnedFromTunnels,
+                out List<TunnelRotationResult> rotatedTunnels,
                 out List<ElevatorTriggerResult> triggeredElevators,
                 out List<DarkZoneLitResult> litDarkZones,
                 out List<CarModel> revealedMysteryCars))
@@ -67,7 +69,9 @@ namespace CarMatch.Core
                 trayInsert: insertResult,
                 status: Status,
                 triggeredElevators: triggeredElevators,
-                litDarkZones: litDarkZones);
+                litDarkZones: litDarkZones,
+                rotatedTunnels: rotatedTunnels,
+                spawnedFromCrates: spawnedFromCrates);
         }
 
         public ArrivalResult NotifyCarArrivedInTray(int carId)

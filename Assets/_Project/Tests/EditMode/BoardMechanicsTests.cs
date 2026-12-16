@@ -20,10 +20,10 @@ namespace CarMatch.Tests
                     new CarSpawnData { x = 3, y = 0, color = "Red" },
                     new CarSpawnData { x = 3, y = 1, color = "Red" }
                 },
-                crates = new List<CellCoordData>
+                crates = new List<CrateSpawnData>
                 {
-                    new CellCoordData { x = 1, y = 1 }, // orthogonal to (0,1)
-                    new CellCoordData { x = 1, y = 2 }  // diagonal to (0,1)
+                    new CrateSpawnData { x = 1, y = 1 }, // orthogonal to (0,1)
+                    new CrateSpawnData { x = 1, y = 2 }  // diagonal to (0,1)
                 }
             };
 
@@ -88,14 +88,14 @@ namespace CarMatch.Tests
                 cars = new List<CarSpawnData>
                 {
                     new CarSpawnData { x = 1, y = 1, color = "Purple", isMystery = true },
-                    new CarSpawnData { x = 1, y = 0, color = "Purple" },
+                    new CarSpawnData { x = 1, y = 2, color = "Purple" },
                     new CarSpawnData { x = 2, y = 2, color = "Purple" }
                 },
                 walls = new List<CellCoordData>
                 {
                     new CellCoordData { x = 0, y = 1 },
                     new CellCoordData { x = 2, y = 1 },
-                    new CellCoordData { x = 1, y = 2 }
+                    new CellCoordData { x = 1, y = 0 }
                 }
             };
 
@@ -105,7 +105,7 @@ namespace CarMatch.Tests
             Assert.IsFalse(mysteryCar.IsRevealed);
             Assert.IsFalse(mysteryCar.IsColorVisible);
 
-            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(1, 0), out CarModel blockerCar));
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(1, 2), out CarModel blockerCar));
             (MoveResult move, _) = session.TrySelectCarImmediate(blockerCar.Id);
 
             Assert.IsTrue(move.Success);
@@ -230,6 +230,152 @@ namespace CarMatch.Tests
             Assert.IsFalse(darkCar.IsHiddenByDarkZone);
             Assert.IsTrue(darkCar.IsColorVisible);
             Assert.IsTrue(darkCar.IsMovable);
+        }
+
+        [Test]
+        public void RotatingTunnel_RotatesClockwiseOnSpawn_AndSkipsWallsAndBorders()
+        {
+            // Tunnel on right edge (3, 1) facing Left -> (2, 1).
+            // Up (3, 0) is a Wall, Right is out-of-bounds, Down (3, 2) is valid!
+            // Clockwise from Left: Up (wall, skip) -> Right (OOB, skip) -> Down (valid!)
+            var level = new LevelData
+            {
+                levelId = 5,
+                width = 4,
+                height = 4,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 2, y = 1, color = "Red" },
+                    new CarSpawnData { x = 3, y = 2, color = "Blue" },
+                    new CarSpawnData { x = 0, y = 3, color = "Blue" }
+                },
+                walls = new List<CellCoordData>
+                {
+                    new CellCoordData { x = 3, y = 0 }
+                },
+                tunnels = new List<TunnelSpawnData>
+                {
+                    new TunnelSpawnData
+                    {
+                        x = 3,
+                        y = 1,
+                        spawnDirection = "Left",
+                        rotateClockwiseOnSpawn = true,
+                        queue = new List<string> { "Red", "Red", "Blue" }
+                    }
+                }
+            };
+
+            var session = new GameSession(level);
+            TunnelModel tunnel = session.Board.Tunnels[0];
+            Assert.AreEqual(Direction.Left, tunnel.SpawnDirection);
+
+            // Remove car at (2, 1) -> Tunnel spawns 1st Red at (2, 1) and rotates clockwise skipping Up(Wall) & Right(OOB) to Down!
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(2, 1), out CarModel firstCar));
+            (MoveResult move1, _) = session.TrySelectCarImmediate(firstCar.Id);
+
+            Assert.IsTrue(move1.Success);
+            Assert.AreEqual(1, move1.SpawnedFromTunnels.Count);
+            Assert.AreEqual(1, move1.RotatedTunnels.Count);
+            Assert.AreEqual(Direction.Down, tunnel.SpawnDirection);
+            Assert.AreEqual(new GridPos(3, 2), tunnel.SpawnCell);
+
+            // Now remove Blue at (3, 2) -> Tunnel spawns 2nd Red at (3, 2) and rotates clockwise back to Left (2, 1)!
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(3, 2), out CarModel secondCar));
+            (MoveResult move2, _) = session.TrySelectCarImmediate(secondCar.Id);
+
+            Assert.IsTrue(move2.Success);
+            Assert.AreEqual(1, move2.SpawnedFromTunnels.Count);
+            Assert.AreEqual(new GridPos(3, 2), move2.SpawnedFromTunnels[0].Position);
+            Assert.AreEqual(Direction.Left, tunnel.SpawnDirection);
+        }
+
+        [Test]
+        public void CrateWithHiddenCar_BreaksAndSpawnsCarInside()
+        {
+            var level = new LevelData
+            {
+                levelId = 6,
+                width = 4,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 2, color = "Red" },
+                    new CarSpawnData { x = 3, y = 2, color = "Red" }
+                },
+                crates = new List<CrateSpawnData>
+                {
+                    new CrateSpawnData { x = 1, y = 2, hiddenColor = "Red" }
+                }
+            };
+
+            Assert.IsTrue(LevelValidator.Validate(level).IsValid);
+
+            var session = new GameSession(level);
+            Assert.AreEqual(1, session.Board.RemainingCrateCars);
+            Assert.AreEqual(3, session.TotalRemainingCars);
+
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(0, 2), out CarModel adjCar));
+            (MoveResult move, _) = session.TrySelectCarImmediate(adjCar.Id);
+
+            Assert.IsTrue(move.Success);
+            Assert.AreEqual(1, move.BrokenCrates.Count);
+            Assert.AreEqual(1, move.SpawnedFromCrates.Count);
+            Assert.AreEqual(CarColor.Red, move.SpawnedFromCrates[0].Color);
+            Assert.AreEqual(new GridPos(1, 2), move.SpawnedFromCrates[0].Position);
+            Assert.AreEqual(0, session.Board.RemainingCrateCars);
+            Assert.AreEqual(CellType.Car, session.Board.GetCell(new GridPos(1, 2)));
+        }
+
+        [Test]
+        public void RotatingTunnel_AutoSpawnsImmediatelyWhenNewDirectionIsEmpty()
+        {
+            // Tunnel at (3, 1) facing Left -> (2, 1). Up (3, 0) is Wall, Right is OOB, Down (3, 2) is EMPTY.
+            // Clearing (2, 1) spawns 1st car at (2, 1), rotates clockwise to Down (3, 2),
+            // sees (3, 2) is empty, immediately spawns 2nd car at (3, 2), and rotates back to Left (now occupied).
+            var level = new LevelData
+            {
+                levelId = 7,
+                width = 4,
+                height = 4,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 2, y = 1, color = "Red" },
+                    new CarSpawnData { x = 0, y = 3, color = "Blue" },
+                    new CarSpawnData { x = 1, y = 3, color = "Blue" }
+                },
+                walls = new List<CellCoordData>
+                {
+                    new CellCoordData { x = 3, y = 0 }
+                },
+                tunnels = new List<TunnelSpawnData>
+                {
+                    new TunnelSpawnData
+                    {
+                        x = 3,
+                        y = 1,
+                        spawnDirection = "Left",
+                        rotateClockwiseOnSpawn = true,
+                        queue = new List<string> { "Red", "Blue", "Red" }
+                    }
+                }
+            };
+
+            var session = new GameSession(level);
+            TunnelModel tunnel = session.Board.Tunnels[0];
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(2, 1), out CarModel initialCar));
+
+            (MoveResult move, _) = session.TrySelectCarImmediate(initialCar.Id);
+
+            Assert.IsTrue(move.Success);
+            Assert.AreEqual(2, move.SpawnedFromTunnels.Count);
+            Assert.AreEqual(2, move.RotatedTunnels.Count);
+            Assert.AreEqual(new GridPos(2, 1), move.SpawnedFromTunnels[0].Position);
+            Assert.AreEqual(CarColor.Red, move.SpawnedFromTunnels[0].Color);
+            Assert.AreEqual(new GridPos(3, 2), move.SpawnedFromTunnels[1].Position);
+            Assert.AreEqual(CarColor.Blue, move.SpawnedFromTunnels[1].Color);
+            Assert.AreEqual(Direction.Left, tunnel.SpawnDirection);
+            Assert.AreEqual(1, tunnel.RemainingCount);
         }
     }
 }

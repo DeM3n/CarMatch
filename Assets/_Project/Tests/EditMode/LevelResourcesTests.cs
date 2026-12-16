@@ -51,7 +51,7 @@ namespace CarMatch.Tests
             for (int i = 0; i < levels.Count; i++)
             {
                 LevelData level = levels[i];
-                bool solved = TrySolveLevel(level, maxStates: 5000, out List<int> solution);
+                bool solved = TrySolveLevel(level, maxStates: 20000, out List<int> solution);
                 Assert.IsTrue(
                     solved,
                     $"Level {level.levelId} ('{level.levelName}') could not be solved within search budget.");
@@ -168,7 +168,10 @@ namespace CarMatch.Tests
             sb.Append('|');
             for (int i = 0; i < session.Board.Tunnels.Count; i++)
             {
-                sb.Append(session.Board.Tunnels[i].RemainingCount).Append(',');
+                sb.Append(session.Board.Tunnels[i].RemainingCount)
+                  .Append(':')
+                  .Append((int)session.Board.Tunnels[i].SpawnDirection)
+                  .Append(',');
             }
 
             sb.Append('|');
@@ -183,7 +186,7 @@ namespace CarMatch.Tests
                 sb.Append(session.Board.DarkZones[i].IsLit ? '1' : '0');
             }
 
-            sb.Append('|');
+            sb.Append('|').Append(session.Board.RemainingCrateCars).Append('|');
             for (int i = 0; i < session.Tray.Items.Count; i++)
             {
                 sb.Append((int)session.Tray.Items[i].Color).Append(',');

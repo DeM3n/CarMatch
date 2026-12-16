@@ -1,145 +1,127 @@
-# Game Design Document (GDD) — Car Match
+# Tài liệu thiết kế game Car Match
 
-> **Tên dự án / Repository:** `Car Match` (`DeM3n/CarMatch`)  
-> **Thể loại:** Traffic Escape × Triple-Match Puzzle (2D Top-Down)  
-> **Nền tảng mục tiêu:** WebGL (chơi trực tiếp trên trình duyệt desktop & mobile)  
-> **Engine:** Unity `6000.6.11f1` (2D URP)  
-> **Phong cách hình ảnh:** Tối giản bằng khối màu hình học (Geometric Minimalist), rõ ràng, dễ đọc trạng thái ngay lập tức.
+Dự án lưu tại repository `DeM3n/CarMatch`, phát triển trên Unity `6000.6.11f1` (2D URP) cho nền tảng WebGL. Game thuộc thể loại giải đố thoát xe kết hợp ghép 3 từ góc nhìn trên xuống, dùng khối màu hình học đơn giản vẽ bằng code.
 
----
+## 1. Tổng quan và mục tiêu bài tập
 
-## 1. Tổng quan & Mục tiêu Assignment
+Dự án tái hiện lối chơi chính của Car Match theo 4 yêu cầu của bài tập:
 
-Dự án tái hiện lối chơi cốt lõi của **Car Match** theo đúng các tiêu chí của bài tập:
-1. **Đúng luật chơi cốt lõi:** Thoát xe khỏi bãi đỗ có đường mở → đưa vào khay chứa giới hạn → ghép 3 xe cùng màu để xóa. Có đủ trạng thái **Thắng**, **Thua**, và nút **Chơi lại**.
-2. **5 màn chơi khó dần, hoàn toàn Data-Driven:** Dữ liệu từng màn lưu tách biệt dưới dạng file JSON trong `Assets/Resources/Levels/`. Muốn thêm màn thứ 6, chỉ cần tạo file `level_06.json` đặt vào thư mục này — **không cần sửa bất kỳ dòng code nào**.
-3. **Chơi được trên Web (WebGL):** Điều khiển bằng chuột/chạm mượt mà, bố cục dọc 9:16 tự thích ứng màn hình trình duyệt.
-4. **Hồ sơ nộp bài đầy đủ:** Bản build chơi được trên web, mã nguồn công khai trên GitHub (`https://github.com/DeM3n/CarMatch`), `README.md` 1 trang trả lời 4 câu hỏi, và nhật ký sử dụng AI (`docs/AI_LOG.md`).
+1. Dựng đúng luật chơi chính: đưa xe có đường thoát ra khay chứa giới hạn và ghép 3 xe cùng màu để xóa. Game có đủ màn hình thắng, màn hình thua và nút chơi lại.
+2. Thiết kế 5 màn chơi tăng dần độ khó dưới dạng dữ liệu JSON riêng trong `Assets/Resources/Levels/`. Khi thêm file `level_06.json` vào thư mục này, game tự nhận diện màn mới mà không cần sửa code C#.
+3. Xuất bản chạy trực tiếp trên trình duyệt web bằng WebGL với bố cục dọc tỷ lệ 9:16, hỗ trợ cả chuột và cảm ứng.
+4. Nộp đủ bản build web, mã nguồn công khai tại `https://github.com/DeM3n/CarMatch`, file `README.md` dài một trang trả lời 4 câu hỏi và nhật ký dùng AI tại `docs/AI_LOG.md`.
 
----
+## 2. Luật chơi cốt lõi
 
-## 2. Luật chơi Cốt lõi (Core Gameplay Rules)
+### 2.1. Bãi đỗ xe và các thành phần trên lưới
 
-### 2.1. Bàn chơi (Parking Grid & Exit Road)
-- Bàn chơi là một lưới 2D kích thước `W × H` (bãi đỗ xe), được bao quanh bởi **Làn đường thoát (Outer Exit Road)** ở viền ngoài.
-- Mỗi ô `(x, y)` trên lưới có thể chứa:
-  - `Empty` — ô đường trống, xe khác có thể đi qua để thoát ra viền.
-  - `Car` — một chiếc xe có màu sắc (`ColorId`), có thể có trạng thái đặc biệt (`Mystery`).
-  - `Wall` — tường/chướng ngại cố định, không thể đi xuyên qua hay phá vỡ.
-  - `Crate` — thùng gỗ chắn đường (vỡ khi một xe đứng ở 4 ô kề cạnh rời đi).
-  - `Tunnel` — cửa hầm chứa một hàng đợi (queue) các xe ẩn; khi ô cửa hầm phía trước hướng xuất hầm trống, xe tiếp theo tự động chui ra ô đó.
+Bãi đỗ là một lưới 2D kích thước `width` nhân `height`, nằm trên một mặt phẳng đường nhựa liền mạch. Ba cạnh trên, trái và phải là tường kín. Chỉ cạnh dưới (`y == height - 1`) mở lối thoát dẫn thẳng xuống khay chứa.
 
-### 2.2. Luật mở đường & Di chuyển xe (Open-Path Rule)
-- Một xe tại ô `(x, y)` **có thể chọn để thoát (Movable / Unlocked)** khi và chỉ khi tồn tại đường đi 4 hướng (Lên, Xuống, Trái, Phải) qua các ô `Empty` nối từ ô xe đó tới **biên ngoài của lưới** (tức là chính xe nằm ở viền lưới `x == 0`, `x == W-1`, `y == 0`, `y == H-1`, hoặc kề với 1 chuỗi ô `Empty` dẫn ra viền lưới).
-- **Trạng thái trực quan:**
-  - Xe **mở đường (Movable):** màu sáng rõ, có viền trắng/highlight nhẹ, hover phóng to nhẹ.
-  - Xe **bị vây (Blocked):** màu tối/mờ hơn (`dimmed`), khi bấm vào sẽ rung ngang (shake feedback) báo hiệu chưa thể ra.
-- **Hành động khi bấm chọn xe hợp lệ:**
-  1. Ô của xe trên lưới lập tức trở thành `Empty` về mặt logic (hoặc ngay khi bắt đầu rời ô), đồng thời kích hoạt:
-     - Kiểm tra các `Crate` ở 4 ô kề cạnh → phá vỡ `Crate` thành `Empty`.
-     - Kiểm tra các `Tunnel` có ô xuất hầm vừa trống → đẩy xe kế tiếp từ hàng đợi ra ô xuất hầm.
-     - Cập nhật lại trạng thái `Movable / Blocked` cho toàn bộ xe còn lại (đồng thời lật mở màu thật cho xe `Mystery` nếu xe đó vừa có đường thoát!).
-  2. Xe chạy mượt theo đường đi ngắn nhất (BFS) ra viền bãi đỗ rồi tiến vào **Khay chứa (Holding Tray)**.
+Mỗi ô `(x, y)` trên lưới có một trạng thái cơ bản:
 
-### 2.3. Khay chứa & Cơ chế Ghép 3 (7-Slot Holding Tray & Match-3)
-- Khay chứa nằm cố định ở phía dưới màn hình, có sức chứa cố định **7 ô** (`maxTraySlots = 7`).
-- **Quy tắc chèn xe vào khay (Auto-Grouping):**
-  - Nếu trong khay đã có sẵn xe cùng màu `C`, xe mới sẽ được chèn **ngay sau xe cùng màu cuối cùng** trong khay; các xe phía sau tự động trượt sang phải 1 ô.
-  - Nếu chưa có màu `C` trong khay, xe đi vào ô trống đầu tiên bên phải.
-- **Quy tắc ghép 3 (Triple-Match):**
-  - Ngay khi có **3 xe cùng màu liên tiếp** trong khay (và cả 3 xe đã vào vị trí), bộ 3 này phát sáng + thu nhỏ/biến mất khỏi khay.
-  - Các xe bên phải tự động dồn sang trái để lấp chỗ trống.
-- **Quy tắc chống lỗi thao tác nhanh (Input Buffer / Reservation):**
-  - Slot trong khay được đặt chỗ (reserve) ngay khi người chơi bấm chọn xe, cho phép bấm liên tiếp mượt mà mà không làm vượt quá 7 ô.
-  - Đánh giá điều kiện **Thua** chỉ thực hiện sau khi các xe đang bay vào khay đã hạ cánh và mọi bộ 3 hợp lệ đã được xóa.
+- `Empty`: ô đường trống mà xe khác có thể chạy qua.
+- `Car`: một xe mang màu sắc cố định, có thể gắn thêm thuộc tính ẩn màu `isMystery`.
+- `Wall`: tường bê tông cố định, chặn đường đi và không thể phá. Các ô tường liền kề tự dính liền thành một khối không khe hở.
+- `Crate`: thùng gỗ chắn đường có thể chứa một xe ẩn màu (`hiddenColor`) bên trong. Khi một xe ở 4 ô kề cạnh rời đi, thùng vỡ và mở ra chiếc xe bên trong tại đúng ô đó (hoặc thành `Empty` nếu thùng rỗng).
+- `Tunnel`: cửa hầm chứa hàng đợi màu xe. Khi ô xuất hầm theo hướng `spawnDirection` (`Up`, `Down`, `Left`, `Right`) trống, hầm đẩy chiếc xe kế tiếp ra ô đó. Khi bật `rotateClockwiseOnSpawn`, sau mỗi lần đẩy xe ra, hầm tự xoay hướng theo chiều kim đồng hồ sang hướng hợp lệ tiếp theo và bỏ qua các hướng hướng vào tường, biên lưới, cổng màu, hầm khác hay sàn thang máy.
+- `ColorGate`: cổng soát vé theo màu, chỉ cho xe trùng màu `allowedColor` đi xuyên qua và chặn các xe màu khác. Khi đặt ở biên trên, trái hoặc phải, `ColorGate` mở một lối thoát riêng ngay trên tường cho đúng màu xe đó.
 
-### 2.4. Điều kiện Thắng & Thua (Win / Lose Conditions)
-- **Thắng (WIN):**
-  - Tổng số xe còn lại trên lưới = `0`, tổng số xe còn trong các `Tunnel` = `0`, và số xe trong khay = `0`.
-  - Hiển thị bảng **Level Complete** với các nút: **Next Level** (nếu còn màn kế tiếp) và **Replay**.
-- **Thua (LOSE):**
-  - **Trường hợp 1 — Đầy khay (Tray Jam):** Cả 7 ô trong khay đều đã có xe, không còn xe nào đang xử lý match-3, và không có bộ 3 cùng màu nào trong khay.
-  - **Trường hợp 2 — Bế tắc (Gridlock / Deadlock):** Còn xe trên bàn chơi nhưng không có bất kỳ xe nào có đường thoát hợp lệ.
-  - Hiển thị bảng **Game Over** (ghi rõ lý do: *"Khay chứa đã đầy!"* hoặc *"Không còn đường thoát!"*) với nút **Retry (Chơi lại)**.
-- **Nút Chơi lại (Restart):** Luôn hiện sẵn trên thanh HUD phía trên trong suốt màn chơi để người chơi reset màn ngay lập tức.
+Ngoài các ô đơn lẻ, bãi đỗ hỗ trợ hai loại vùng phủ nhiều ô:
 
----
+- `Elevator`: sàn thang máy kích thước `width` nhân `height` chứa danh sách các tầng hầm `floors`. Khi toàn bộ các ô trên sàn trống sạch, thang máy hạ xuống và đưa loạt xe của tầng tiếp theo lên sàn.
+- `DarkZone`: khu vực mất điện kích thước `width` nhân `height` gắn với một ô công tắc đèn `(switchX, switchY)`. Khi đèn tắt, toàn bộ xe trong vùng tối bị ẩn màu và khóa không cho bấm. Khi ô công tắc trống, đèn bật sáng và mở khóa toàn bộ xe bên trong.
 
-## 3. Bảng màu & Ngôn ngữ hình ảnh (Simple Colored Blocks)
+### 2.2. Luật mở đường và di chuyển xe
 
-Theo yêu cầu đề bài (*"Không cần hình ảnh đẹp, khối màu đơn giản là đủ"*), game dùng các khối hình chữ nhật bo góc (hoặc sprite hình học tạo trực tiếp trong Unity) kết hợp bảng màu tương phản cao (Colorblind-friendly hơn bằng cách thêm ký hiệu/số nhỏ hoặc icon hình học tùy chọn):
+Một xe tại `(x, y)` chọn được khi xe không bị khóa bởi vùng tối và tồn tại đường đi 4 hướng qua các ô `Empty` hoặc `ColorGate` cùng màu nối tới cạnh dưới (`y == height - 1`) hoặc tới một `ColorGate` cùng màu nằm trên biên trên, trái hoặc phải.
 
-| `ColorId` | Tên màu | Mã Hex đề xuất | Ký hiệu phụ (tùy chọn) |
-| :--- | :--- | :--- | :--- |
-| `Red` | Đỏ san hô | `#E74C3C` | `●` |
-| `Blue` | Xanh dương | `#3498DB` | `■` |
-| `Green` | Xanh lá | `#2ECC71` | `▲` |
-| `Yellow` | Vàng nắng | `#F1C40F` | `◆` |
-| `Purple` | Tím oải hương | `#9B59B6` | `★` |
-| `Orange` | Cam tươi | `#E67E22` | `✚` |
+Xe chọn được hiển thị màu sáng với viền trắng bao quanh. Xe bị chặn hiển thị màu tối hơn và rung ngang khi người chơi bấm vào. Nếu người chơi bấm vào xe đang nằm trong vùng tối chưa bật đèn, khung công tắc đèn nhấp nháy để báo vị trí cần giải phóng.
 
-- **Xe:** Khối bo góc màu chủ đạo + phần kính chắn gió/mái sáng nhẹ để nhận diện ngay là chiếc xe từ góc nhìn trên xuống.
-- **Tường (`Wall`):** Khối xám đậm `#34495E` có gạch chéo.
-- **Thùng gỗ (`Crate`):** Khối nâu `#A67C52` có chữ `X` và viền đậm.
-- **Đường hầm (`Tunnel`):** Khối đen/xám `#1E272E` có mũi tên chỉ hướng xuất hầm và con số hiển thị **số xe còn lại trong hầm**.
-- **Xe ẩn màu (`Mystery`):** Khi bị chặn hiển thị màu xám nhạt `#95A5A6` kèm dấu `?`; ngay khi có đường thoát lập tức lật sang màu thật.
+Khi người chơi bấm chọn một xe hợp lệ, hệ thống thực hiện theo 2 bước:
 
----
+1. Tầng lõi xóa xe khỏi lưới, đặt chỗ ngay một ô trong khay, phá các `Crate` ở 4 ô kề cạnh, đẩy xe mới từ các `Tunnel` có cửa trống, nâng tầng mới cho `Elevator` vừa trống sạch, bật đèn cho `DarkZone` có công tắc vừa trống, rồi tính lại trạng thái mở đường cho mọi xe còn lại.
+2. Tầng hiển thị cho xe chạy dọc đường đi ngắn nhất do thuật toán BFS tìm được, xoay đầu theo hướng chạy ra làn thoát phía dưới, rồi trượt vào ô khay đã đặt chỗ.
 
-## 4. Thiết kế 5 Màn chơi Khó dần (Level Progression)
+### 2.3. Khay chứa 7 ô và cơ chế ghép 3
 
-> **Ràng buộc toán học bắt buộc cho MỌI màn:** Tổng số xe của từng màu (trên bàn chơi + trong mọi `Tunnel` + các tầng trong `Elevator`) **phải luôn chia hết cho 3** (`count(color) % 3 == 0`).
+Khay chứa nằm cố định phía dưới màn hình với sức chứa đọc từ `trayCapacity` (mặc định 7 ô).
 
-| Màn | Tên màn | Kích thước lưới | Số màu | Tổng số xe | Cơ chế mới giới thiệu | Mục tiêu thiết kế |
+Khi một xe được đặt chỗ vào khay, nếu khay đã có xe cùng màu, xe mới chèn ngay sau xe cùng màu cuối cùng và đẩy các xe phía sau sang phải 1 ô. Nếu chưa có màu đó, xe đi vào ô trống đầu tiên bên phải.
+
+Khi có đủ 3 xe cùng màu đều đã chạy tới vị trí trong khay, cả 3 xe biến mất và các xe còn lại dồn sang trái. Việc đặt chỗ trước giúp người chơi bấm nhanh nhiều xe liên tiếp mà không vượt quá sức chứa khay. Nếu xe thứ 7 hoàn thành một bộ 3, hệ thống chờ xe đó hạ cánh và xóa bộ 3 thay vì báo thua sớm.
+
+### 2.4. Điều kiện thắng, thua và chơi lại
+
+- Người chơi thắng khi không còn xe trên bãi, trong các `Tunnel`, trong các tầng `Elevator` và trong khay. Màn hình thắng hiện nút chuyển màn kế tiếp và nút chơi lại.
+- Người chơi thua trong hai trường hợp: cả 7 ô khay đều đã hạ cánh mà không tạo thành bộ 3 nào, hoặc còn xe trên bãi nhưng không còn xe nào có đường thoát. Màn hình thua ghi rõ nguyên nhân và hiện nút chơi lại.
+- Thanh HUD phía trên luôn có nút `RESTART` để đặt lại màn hiện tại ở mọi lúc.
+
+## 3. Bảng màu và hình ảnh
+
+Game không dùng tài nguyên bên ngoài. Lớp `ProceduralSpriteLibrary` tự sinh các sprite hình học đơn giản lúc chạy. Mỗi xe hiển thị thêm một chữ cái viết tắt màu trên nóc để hỗ trợ phân biệt màu sắc.
+
+| `CarColor` | Tên màu | Mã màu Hex | Chữ cái trên nóc |
+| :--- | :--- | :--- | :---: |
+| `Red` | Đỏ | `#E74C3C` | `R` |
+| `Blue` | Xanh dương | `#3498DB` | `B` |
+| `Green` | Xanh lá | `#2ECC71` | `G` |
+| `Yellow` | Vàng | `#F1C40F` | `Y` |
+| `Purple` | Tím | `#9B59B6` | `P` |
+| `Orange` | Cam | `#E67E22` | `O` |
+
+Các vật thể khác dùng hình khối nhận diện trực tiếp:
+
+- Xe là khối chữ nhật bo góc có phần mái sáng màu và hai đèn pha phía trước.
+- Tường là khối xám đậm kẻ sọc chéo, tự nối liền khi đặt cạnh nhau.
+- Thùng gỗ là khối nâu vẽ dấu `X` sáng màu.
+- Đường hầm là khối tối có mũi tên vàng chỉ hướng xuất hầm và con số đếm xe còn lại.
+- Sàn thang máy là khung viền xanh sáng kèm nhãn `ELEV xN` hiển thị số tầng hầm còn lại.
+- Vùng tối phủ lớp đen mờ kèm dòng `LIGHTS OFF`, liên kết với ô viền vàng `LIGHT SW`.
+- Cổng màu có viền và thanh chắn mang đúng màu xe được phép đi qua cùng nhãn `GATE R` hoặc `GATE O`.
+
+## 4. Thiết kế 5 màn chơi
+
+Tổng số xe của từng màu trong mỗi màn, tính gộp trên bãi, trong mọi `Crate` chứa xe, trong mọi `Tunnel` và trong mọi tầng `Elevator`, phải chia hết cho 3. Kích thước lưới tối đa là `7 × 7`.
+
+| Màn | Tên màn | Lưới | Số màu | Tổng xe (bộ 3) | Cơ chế xuất hiện | Mục tiêu thiết kế |
 | :---: | :--- | :---: | :---: | :---: | :--- | :--- |
-| **1** | Bãi Đỗ Đầu Tiên | `4 × 4` | 3 | 12 (4 bộ) | Core loop: mở đường & ghép 3 | Giúp người chơi hiểu luật tương tác ngay trong 15 giây đầu, khó thua. |
-| **2** | Hầm Ngầm Và Thùng Gỗ | `5 × 5` | 4 | 18 (6 bộ) | **Tunnel (Đường hầm)** + **Crate (Thùng gỗ)** | Giới thiệu phá thùng gỗ kề cạnh và đường hầm nhả xe mới khi ô cửa hầm trống. |
-| **3** | Thang Máy Tầng Hầm | `5 × 5` | 5 | 27 (9 bộ) | **Car Elevator (`3×3` nhiều tầng)** + **Tunnel (`Up`)** + **Wall** | Sàn thang máy `3×3` chứa 2 tầng hầm xe bên dưới kết hợp đường hầm hướng lên; dọn sạch sàn `3×3` để lấy tầng xe mới lên. |
-| **4** | Tầng Hầm Mất Điện | `6 × 5` | 5 | 24 (8 bộ) | **Dark Zone & Light Switch (Khu tối & Công tắc đèn)** + Tunnel (`Left`) + Crate | Khu vực tầng hầm bên phải mất điện (tối đen, ẩn màu & khóa tương tác); giải phóng xe đè lên ô Công tắc đèn để bật sáng toàn khu vực. |
-| **5** | Giờ Cao Điểm | `6 × 6` | 6 | 30 (10 bộ) | **Cổng Soát Vé Theo Màu (`ColorGate`)** + tổng hợp tất cả | Kết hợp đủ Wall + Crate + Tunnel (`Right`) + Elevator (`2×2`) + DarkZone/LightSwitch + 2 ColorGate (`Red`, `Orange`); thử thách tổng hợp cao nhất. |
+| 1 | Bãi Đỗ Đầu Tiên | `4 × 4` | 3 | 12 (4) | Luật cơ bản mở đường và ghép 3 | Giúp người chơi nắm cách bấm xe, ghép 3 và lối thoát dưới. |
+| 2 | Hầm Ngầm Và Thùng Gỗ | `6 × 6` | 4 | 36 (12) | 2 đường hầm, 4 thùng gỗ chứa xe, 6 tường | Tường chia bãi thành các hành lang hẹp, kết hợp phá thùng mở xe ẩn và 2 hầm nhả xe. |
+| 3 | Thang Máy Tầng Hầm | `6 × 6` | 5 | 45 (15) | Thang máy `3 × 3` có 2 tầng hầm, 2 đường hầm, 6 tường, 2 thùng gỗ chứa xe | Buộc người chơi dọn sạch từng tầng trên sàn thang máy giữa bãi để lấy các màu còn thiếu bên dưới. |
+| 4 | Tầng Hầm Mất Điện | `7 × 6` | 5 | 48 (16) | Vùng tối `3 × 3` kèm công tắc đèn, 3 đường hầm, 8 tường, 4 thùng gỗ chứa xe | Tường ngăn đôi khu sáng và khu tối. Người chơi phải phá thùng mở đường tới công tắc đèn để bật sáng khu bên phải. |
+| 5 | Giờ Cao Điểm | `7 × 7` | 6 | 60 (20) | 2 cổng màu ở tường trái (`Red`) và tường phải (`Orange`), 1 đường hầm cố định và 2 đường hầm xoay theo chiều kim đồng hồ, thang máy `3 × 2` có 2 tầng hầm, vùng tối `3 × 2`, 9 tường, 4 thùng gỗ chứa xe | Màn tổng hợp lớn nhất ở kích thước `7 × 7` với đủ 6 màu và toàn bộ cơ chế bãi đỗ. |
 
----
+## 5. Cơ chế mở rộng theo chủ đề bãi đỗ xe
 
-## 5. Extra Mechanics — Chủ đề Bãi Đỗ Xe (Potential / Stretch Goals)
+Các ý tưởng dưới đây là phần mở rộng tiềm năng cho các màn sau (màn 6 trở đi), chỉ triển khai sau khi bản nộp bài 5 màn chạy ổn định trên WebGL. Toàn bộ cấu hình dùng trường tùy chọn trong JSON để giữ tương thích với 5 màn hiện tại.
 
-> **Phạm vi ưu tiên:** Các cơ chế dưới đây đều bám sát chủ đề **quản lý bãi đỗ xe / hầm gửi xe** (**Potential / Stretch Goals**), chỉ cân nhắc triển khai **sau khi hoàn thiện 100% Core MVP** (đúng luật Car Match, 5 màn data-driven chạy ổn định trên WebGL). Toàn bộ cấu hình mở rộng dùng **optional fields trong JSON** để giữ tương thích ngược 100% với 5 màn cơ bản.
+### 5.1. Vật cản bãi đỗ mở rộng
 
-### 5.1. Hệ thống Kiểm soát & Vật cản Bãi đỗ (Parking Lot Mechanics)
-- **Trạm Kiểm Soát / Thanh Chắn Barrier (`Checkpoint / Boom Barrier`):**
-  - Thanh chắn sọc đỏ–trắng chặn 1 ô đường đi hoặc cửa ra của một phân khu bãi đỗ.
-  - *Biến thể đếm lượt (Toll Counter):* Thanh chắn hiển thị số lượt (ví dụ `3`). Mỗi khi có 1 xe rời bãi (hoặc mỗi lần ghép thành công 1 bộ 3), bộ đếm giảm `1`; khi về `0` thanh chắn tự nâng lên mở đường vĩnh viễn.
-  - *Biến thể đóng/mở luân phiên (Alternating Gate):* Thanh chắn đóng–mở xen kẽ sau mỗi lượt chọn xe (`Open ↔ Closed`), buộc người chơi canh đúng nhịp để cho xe chạy qua trạm.
-- **Trạm Quẹt Thẻ Từ / Cổng Vé (`Keycard Booth & Card Gate`):**
-  - Một chiếc xe trên bãi mang biểu tượng **Thẻ từ / Vé VIP (`ticketId`)** gắn liền với một **Cổng Quẹt Thẻ** đang khóa khu vực đỗ sâu bên trong.
-  - Khi người chơi điều xe mang thẻ thoát ra ngoài (mô phỏng hành động quẹt thẻ tại trạm), Cổng Quẹt Thẻ tương ứng bật đèn xanh và mở khóa toàn bộ làn xe phía sau.
-- **Làn Đường Một Chiều (`One-Way Parking Lane`):**
-  - Ô nền vẽ mũi tên sơn vàng (`Up / Down / Left / Right`) giống phân luồng hầm gửi xe: xe chỉ được phép đi qua hoặc rời khỏi ô theo đúng chiều mũi tên (ảnh hưởng trực tiếp tới BFS tìm đường thoát).
-- **Xe Bị Khóa Bánh (`Wheel Clamp / Parking Ticket Lock`):**
-  - Xe đỗ sai quy định bị bảo vệ kẹp khóa bánh với bộ đếm `clampTurns` (ví dụ `2`). Người chơi phải ghép thành công `N` bộ 3 (như nộp phí giải tỏa) hoặc giải phóng các xe kề bên để tháo khóa trước khi xe chạy ra được.
-- **Thang Máy Đỗ Xe Nhiều Tầng (`Car Elevator / Parking Lift`):**
-  - Phiên bản đậm chất bãi đỗ hiện đại của `Tunnel`: đặt ngay giữa bãi, mỗi khi xe trên sàn thang máy rời đi, thang máy nháy đèn rồi nâng chiếc xe tiếp theo từ tầng hầm B1/B2 lên đúng ô đó.
-- **Cổng Soát Vé Theo Màu (`Color-Coded Toll Gate`):**
-  - Một ô lối ra ở viền bãi đỗ gắn đèn màu cụ thể (ví dụ chỉ cho xe `Blue` đi qua); các xe màu khác muốn thoát phải đi vòng sang lối ra tự do khác.
-- **Cọc Tiêu / Rào Chắn Bảo Trì (`Traffic Cone / Bollard — Multi-Hit`):**
-  - Mở rộng của `Crate` theo đúng theme bãi đỗ: khu vực đang bảo trì đặt cọc tiêu cam–trắng (`hp = 1..2`), được dọn đi khi các xe đỗ kế bên lần lượt rời bãi.
+- Thanh chắn đếm lượt (`Toll Barrier`): chặn một lối đi và hiển thị số lượt còn lại. Mỗi lần người chơi ghép xong 1 bộ 3, số đếm giảm 1 cho đến khi về 0 và thanh chắn mở vĩnh viễn.
+- Thanh chắn đóng mở luân phiên (`Alternating Gate`): đổi trạng thái đóng và mở sau mỗi lượt rút xe hợp lệ, buộc người chơi canh nhịp chẵn lẻ.
+- Trạm quẹt thẻ từ (`Keycard Booth`): một xe trên bãi mang thẻ tương ứng với một cổng khóa. Khi xe mang thẻ thoát khỏi bãi, cổng tương ứng mở vĩnh viễn.
+- Làn đường một chiều (`One-Way Lane`): ô nền vẽ mũi tên cố định hướng đi qua ô trong thuật toán tìm đường BFS.
+- Xe bị khóa bánh (`Wheel Clamp`): xe mang bộ đếm khóa. Mỗi bộ Match-3 thành công giảm bộ đếm 1 cho tới khi xe được mở khóa.
+- Cọc tiêu bảo trì nhiều lớp (`Multi-Hit Bollard`): mở rộng từ `Crate` với `hp` từ 2 đến 3, cần nhiều xe kề cạnh rời đi mới dọn sạch.
 
-### 5.2. Công cụ Điều phối Bãi đỗ (Parking-Themed Boosters)
-- **Lùi Xe (`Reverse / Undo`):** Cho chiếc xe vừa chạy xuống khay lùi về đúng ô đỗ cũ trên bãi (dựa trên `BoardSnapshot` ở tầng Core; giới hạn `1–3` lần/màn).
-- **Xe Cứu Hộ / Xe Cẩu (`Tow Truck / Magnet`):** Điều xe cứu hộ bốc trực tiếp `1–2` xe cùng màu với nhóm đang có trong khay (bất kể bị kẹt sâu bên trong) để chốt ngay bộ 3 giải phóng khay.
-- **Ô Đỗ Tạm Nhân Viên (`Valet VIP Bay`):** Mở thêm `1` ô đỗ tạm bên lề (`+1 temp slot`) để nhân viên Valet giữ hộ 1 xe từ khay khi khay chạm ngưỡng nguy hiểm `6/7`.
-- **Điều Phối Lại Bãi (`Valet Re-Park / Shuffle`):** Sắp xếp lại màu sắc giữa các xe còn trên bãi (giữ nguyên tổng số xe mỗi màu và trạng thái các trạm kiểm soát) để tháo thế bí.
+### 5.2. Công cụ hỗ trợ điều phối
 
-### 5.3. Không khí Bãi đỗ & Trải nghiệm Nâng cao (Atmosphere & Polish)
-- **Chuỗi Thoát Kẹt (`Rush Hour Combo`):** Ghép nhiều bộ 3 liên tiếp tạo combo kèm hiệu ứng âm thanh đặc trưng bãi đỗ (tiếng *bíp* quẹt thẻ, tiếng thanh chắn nâng lên, tiếng động cơ ngắn).
-- **Xếp Hạng Điều Phối (`Valet Rating 1–3 ★`):** Chấm sao dựa trên độ gọn gàng khi giải tỏa bãi (không bấm nhầm xe bị chặn nhiều lần, không cần gọi xe cứu hộ).
-- **Nhân Viên Điều Phối Gợi Ý (`Parking Marshal Hint`):** Highlight xe an toàn nên cho ra tiếp theo nếu người chơi đứng yên lâu.
-- **Chế Độ Biển Số / Ký Hiệu (`License Plate / Colorblind Mode`):** Cho phép bật/tắt ký hiệu `● ■ ▲ ◆ ★ ✚` hoặc mã ngắn (`A/B/C`) trên nóc xe để hỗ trợ người chơi phân biệt màu.
+- Lùi xe (`Undo`): trả xe gần nhất từ khay về lại ô cũ trên bãi dựa trên bản lưu trạng thái ở tầng lõi.
+- Xe cứu hộ (`Tow Truck`): bốc trực tiếp 1 hoặc 2 xe cùng màu với nhóm đang có trong khay để hoàn thành ngay một bộ 3.
+- Ô đỗ tạm (`Valet Bay`): mở thêm 1 ô đỗ tạm bên ngoài để giữ 1 xe từ khay khi khay đạt 6 trên 7 ô.
+- Điều phối lại bãi (`Shuffle`): hoán đổi màu sắc giữa các xe còn trên bãi nhưng giữ nguyên tổng số xe mỗi màu.
 
-### 5.4. Minh họa mở rộng JSON Schema (Tùy chọn cho Màn 6+)
+### 5.3. Phản hồi và xếp hạng
+
+- Chuỗi ghép liên tiếp (`Rush Hour Combo`) kèm âm thanh ngắn như tiếng còi, tiếng nâng thanh chắn và tiếng ghép bộ 3.
+- Xếp hạng 1 đến 3 sao dựa trên số lần bấm lỗi và số lần dùng công cụ hỗ trợ.
+- Gợi ý bước đi (`Hint`) dựa trên bộ giải nhẹ ở tầng lõi khi người chơi dừng thao tác lâu.
+
+### 5.4. Ví dụ trường JSON tùy chọn cho màn mở rộng
+
 ```json
 "checkpoints": [
-  { "x": 2, "y": 1, "mode": "Counter", "unlockAfterMatches": 2 },
-  { "x": 4, "y": 2, "mode": "Alternating", "startOpen": false }
+  { "x": 2, "y": 1, "mode": "Counter", "unlockAfterMatches": 2 }
 ],
 "ticketGates": [
   { "x": 3, "y": 3, "ticketId": "VIP_A" }
@@ -148,18 +130,17 @@ Theo yêu cầu đề bài (*"Không cần hình ảnh đẹp, khối màu đơn
   { "x": 1, "y": 2, "direction": "Right" }
 ]
 ```
-*(Nếu file màn chơi không khai báo các mảng trên — như 5 màn cơ bản — game tự coi là rỗng và vận hành bình thường.)*
 
----
+## 6. Cấu trúc dữ liệu màn chơi
 
-## 6. Thiết kế Data-Driven (JSON Level Schema)
+### 6.1. Cơ chế nạp dữ liệu không sửa code
 
-### 6.1. Cơ chế nạp màn không cần sửa code
-- Tất cả file màn chơi đặt tại: `Assets/Resources/Levels/` với quy ước đặt tên `level_01.json`, `level_02.json`, ..., `level_05.json`.
-- Khi khởi động, `LevelRepository` gọi `Resources.LoadAll<TextAsset>("Levels")`, parse JSON bằng `JsonUtility` (hoặc `Newtonsoft.Json`), sau đó sắp xếp tăng dần theo trường `levelId`.
-- **Thêm màn thứ 6:** Chỉ cần tạo file `Assets/Resources/Levels/level_06.json` theo đúng schema bên dưới (không chỉnh sửa bất kỳ script C# hay danh sách hardcoded nào). Menu chọn màn và luồng `Next Level` tự động nhận diện màn 6.
+Mọi màn chơi lưu dưới dạng file JSON trong `Assets/Resources/Levels/` (`level_01.json` đến `level_05.json`). Khi khởi động, `LevelRepository` gọi `Resources.LoadAll<TextAsset>("Levels")`, phân tích JSON bằng `JsonUtility.FromJson<LevelData>` và sắp xếp tăng dần theo `levelId`.
 
-### 6.2. JSON Schema chuẩn cho mỗi màn chơi
+Để thêm màn thứ 6, chỉ cần đặt thêm file `Assets/Resources/Levels/level_06.json` theo đúng cấu trúc bên dưới. Danh sách chọn màn và nút chuyển màn kế tiếp tự nhận diện màn mới.
+
+### 6.2. Cấu trúc JSON của một màn chơi
+
 ```json
 {
   "levelId": 1,
@@ -168,11 +149,10 @@ Theo yêu cầu đề bài (*"Không cần hình ảnh đẹp, khối màu đơn
   "height": 4,
   "trayCapacity": 7,
   "cars": [
-    { "x": 0, "y": 0, "color": "Red", "isMystery": false },
-    { "x": 1, "y": 0, "color": "Blue", "isMystery": false }
+    { "x": 1, "y": 0, "color": "Red", "isMystery": false }
   ],
   "walls": [
-    { "x": 2, "y": 2 }
+    { "x": 0, "y": 0 }
   ],
   "crates": [
     { "x": 1, "y": 2 }
@@ -181,66 +161,90 @@ Theo yêu cầu đề bài (*"Không cần hình ảnh đẹp, khối màu đơn
     {
       "x": 0,
       "y": 3,
-      "spawnDirection": "Down",
+      "spawnDirection": "Right",
       "queue": ["Red", "Green", "Blue"]
     }
+  ],
+  "elevators": [
+    {
+      "x": 1,
+      "y": 1,
+      "width": 2,
+      "height": 2,
+      "floors": [
+        {
+          "cars": [
+            { "localX": 0, "localY": 0, "color": "Blue", "isMystery": false }
+          ]
+        }
+      ]
+    }
+  ],
+  "darkZones": [
+    {
+      "x": 2,
+      "y": 1,
+      "width": 2,
+      "height": 2,
+      "switchX": 0,
+      "switchY": 2,
+      "lockCarsWhileDark": true
+    }
+  ],
+  "colorGates": [
+    { "x": 1, "y": 3, "allowedColor": "Red" }
   ]
 }
 ```
-*Quy ước tọa độ:* `(0, 0)` là góc **trên-trái** (`x` tăng sang phải `0..width-1`, `y` tăng xuống dưới `0..height-1`) để khi đọc file JSON khớp tự nhiên với bố cục nhìn thấy trên màn hình. `spawnDirection` nhận một trong 4 giá trị: `"Up"`, `"Down"`, `"Left"`, `"Right"`.
 
-### 6.3. Tự động kiểm tra hợp lệ dữ liệu (Level Validation)
-Mỗi khi nạp màn (và có công cụ Editor Menu `Tools/CarMatch/Validate All Levels`), hệ thống tự động kiểm tra:
-- Tọa độ mọi thực thể nằm trong `[0..width-1, 0..height-1]` và không chồng chéo nhau.
-- Ô xuất hầm (`(x, y) + spawnDirection`) hợp lệ và nằm trong lưới.
-- Tổng số xe của từng màu (bao gồm cả `cars` và `tunnels[].queue`) chia hết cho `3` và `> 0`.
-- Trạng thái ban đầu có ít nhất 1 xe mở đường (`Movable`).
+Tọa độ `(0, 0)` nằm ở góc trên bên trái, `x` tăng sang phải và `y` tăng xuống dưới. Các mảng `walls`, `crates`, `tunnels`, `elevators`, `darkZones` và `colorGates` có thể bỏ trống nếu màn không dùng.
 
----
+### 6.3. Kiểm định dữ liệu tự động
 
-## 7. Kiến trúc Phần mềm (Unity 2D)
+Lớp `LevelValidator` kiểm tra màn chơi lúc nạp và qua menu Unity `Tools/Car Match/Validate All Levels`:
 
-Áp dụng mô hình tách biệt rõ ràng **Core Logic (Pure C#)** và **Presentation/View (Unity MonoBehaviour)** để dễ kiểm thử, dễ bảo trì và không phụ thuộc chặt vào Scene:
+- Tọa độ mọi thực thể nằm trong lưới và không trùng nhau.
+- Ô xuất hầm nằm trong lưới và không trùng `Wall`, `Tunnel`, `ColorGate` hay vùng `Elevator`.
+- Công tắc của `DarkZone` khóa tương tác không nằm bên trong chính vùng tối đó.
+- Tổng số xe mỗi màu trên bãi, trong mọi `Tunnel` và trong mọi tầng `Elevator` chia hết cho 3.
+- Bàn chơi lúc mở màn có ít nhất một xe có đường thoát.
+
+## 7. Kiến trúc phần mềm
+
+Mã nguồn tách thành 4 assembly riêng biệt, trong đó `CarMatch.Core` bật `"noEngineReferences": true` để tách hoàn toàn logic khỏi Unity.
 
 ```text
 Assets/
+├── Resources/
+│   └── Levels/                       # level_01.json .. level_05.json
 └── _Project/
-    ├── Scripts/
-    │   ├── Core/                 # Pure C# (không kế thừa MonoBehaviour)
-    │   │   ├── Models/           # LevelData, CarModel, CellType, TunnelModel, GameState
-    │   │   ├── Logic/            # BoardState, PathFinder (BFS), TrayController, MatchEvaluator
-    │   │   └── Validation/       # LevelValidator
-    │   ├── Data/                 # LevelRepository (load & sort từ Resources/Levels)
-    │   ├── Gameplay/             # MonoBehaviour: GameManager, BoardView, CarView, TrayView, ObstacleView
-    │   ├── UI/                   # HUDController, LevelSelectPanel, ResultPopup (Win/Lose)
-    │   └── Audio/                # Simple procedural/SFX audio feedback (optional)
-    ├── Prefabs/                  # CarPrefab, CellPrefab, WallPrefab, CratePrefab, TunnelPrefab, TraySlotPrefab
     ├── Scenes/
-    │   └── Main.unity            # Single-scene gọn nhẹ tối ưu WebGL
-    └── Art/                      # Sprites hình học đơn giản (bo góc, icon mũi tên, kính xe)
-Assets/Resources/Levels/          # level_01.json .. level_05.json
+    │   └── Main.unity                # Scene duy nhất cho WebGL
+    ├── Scripts/
+    │   ├── Core/                     # Pure C# (CarMatch.Core)
+    │   │   ├── Models/               # GridPos, CarColor, Direction, CellType, LevelData, CarModel, MoveResult
+    │   │   ├── Logic/                # PathFinder, BoardState, TrayController, GameSession
+    │   │   └── Validation/           # LevelValidator
+    │   ├── Data/                     # LevelRepository (CarMatch.Data)
+    │   ├── Gameplay/                 # VisualPalette, ProceduralSpriteLibrary, CarView, BoardView, TrayView, GameManager
+    │   ├── UI/                       # GameHUD (CarMatch.UI)
+    │   └── Editor/                   # LevelValidatorMenu, MainSceneBuilder (CarMatch.Editor)
+    └── Tests/
+        └── EditMode/                 # PathFinderTests, BoardMechanicsTests, TrayControllerTests, GameSessionTests, LevelValidatorTests, LevelResourcesTests
 ```
 
----
+## 8. Giao diện người dùng
 
-## 8. Giao diện & Trải nghiệm người dùng (UI / UX)
+- Khung hình tham chiếu là màn hình dọc `1080 × 1920` dùng `CanvasScaler` chế độ `ScaleWithScreenSize` (`matchWidthOrHeight = 0.5`), giữ cột nội dung ở giữa trên màn hình máy tính và vừa khít trên điện thoại.
+- Thanh trên cùng (`TopBar`) chứa nút `LEVELS`, tiêu đề màn chơi, bộ đếm số xe còn lại `CARS: N` và nút `RESTART`.
+- Vùng giữa (`BoardViewport`) tự tính kích thước ô để vừa khít lưới từ `4 × 4` đến `7 × 7` trên nền nhựa liền mạch, có 3 tường viền vạch vàng và làn thoát `EXIT ROAD` ở cạnh dưới.
+- Vùng dưới (`TrayPanel`) hiển thị khay 7 ô và nhấp nháy viền đỏ khi số xe trong khay đạt 6 ô.
+- Hai lớp phủ modal gồm bảng chọn màn sinh động từ danh sách JSON và bảng kết quả thắng hoặc thua.
 
-- **Tỷ lệ khung hình:** Portrait `9:16` (ví dụ `1080×1920` Canvas Scaler `Scale With Screen Size`), hoạt động tốt trên cả trình duyệt máy tính lẫn điện thoại.
-- **Bố cục màn hình chơi (Main Scene):**
-  1. **Top Bar (HUD):** Nút `Levels` (mở danh sách chọn nhanh 5 màn), tiêu đề `Level X - Tên màn`, bộ đếm số xe còn lại, nút `Restart` (biểu tượng xoay vòng).
-  2. **Center Area (Parking Grid):** Camera tự động fit/căn giữa lưới theo `width × height` của từng màn, có viền đường chạy xung quanh.
-  3. **Bottom Area (Holding Tray):** Khay 7 ô nổi bật, cảnh báo viền đỏ/nhấp nháy nhẹ khi khay đạt `6/7` ô để tạo kịch tính.
-  4. **Popups:**
-     - **Level Select Overlay:** Hiển thị động toàn bộ danh sách màn đọc từ `Resources/Levels/`.
-     - **Win Popup:** Thông báo thắng + nút `Next Level` + `Replay`.
-     - **Lose Popup:** Thông báo lý do thua + nút `Retry`.
+## 9. Lộ trình triển khai
 
----
-
-## 9. Lộ trình Triển khai (Milestones)
-
-1. **M1 — Setup & Rules (Hoàn tất):** GitHub repo, Unity MCP, `docs/GDD.md`, `GEMINI.md`, `docs/AI_LOG.md`.
-2. **M2 — Core Logic & Data Schema:** Viết toàn bộ Pure C# Core (`BoardState`, `PathFinder`, `TrayController`, `LevelValidator`, `LevelRepository`) + Unit Test (EditMode).
-3. **M3 — 5 Data-Driven Levels:** Thiết kế & kiểm chứng tính giải được của `level_01.json` → `level_05.json`.
-4. **M4 — Gameplay View & UI:** Dựng `Main.unity`, hiển thị lưới/xe/vật cản khối màu, animation chạy theo đường BFS, khay 7 ô tự dồn & ghép 3, HUD, Win/Lose, Level Select.
-5. **M5 — Polish, WebGL Build & Nộp bài:** Test chơi hết cả 5 màn + test thử thêm màn 6 không sửa code, build WebGL, deploy chạy trên web, viết `README.md` (trả lời 4 câu) và hoàn thiện `docs/AI_LOG.md`.
+1. Mốc 1 (Hoàn tất): thiết lập repository GitHub `DeM3n/CarMatch`, cài đặt Unity MCP, viết `docs/GDD.md`, `GEMINI.md` và `docs/AI_LOG.md`.
+2. Mốc 2 (Hoàn tất): xây dựng tầng `CarMatch.Core` C# thuần, `LevelValidator`, `LevelRepository` và bộ EditMode unit tests.
+3. Mốc 3 (Hoàn tất): thiết kế 5 màn chơi JSON tăng dần độ khó tới `7 × 7` kèm bài test Solver tự động chứng minh cả 5 màn đều hợp lệ và giải được.
+4. Mốc 4 (Hoàn tất): dựng `Main.unity`, tầng Gameplay View, sprite hình học tạo bằng code, hoạt ảnh chạy theo đường BFS vào khay 7 ô và UI đầy đủ.
+5. Mốc 5 (Kế tiếp): thử nghiệm thêm màn 6 không sửa code, xuất bản build WebGL chơi trên trình duyệt, viết `README.md` trả lời 4 câu hỏi và hoàn thiện `docs/AI_LOG.md`.

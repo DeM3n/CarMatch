@@ -32,17 +32,30 @@ namespace CarMatch.Core
 
         public int Id { get; }
         public GridPos Position { get; }
-        public Direction SpawnDirection { get; }
-        public GridPos SpawnCell { get; }
+        public Direction SpawnDirection { get; private set; }
+        public GridPos SpawnCell { get; private set; }
+        public bool RotateClockwiseOnSpawn { get; }
         public int RemainingCount => _queue.Count;
 
-        public TunnelModel(int id, GridPos position, Direction spawnDirection, IEnumerable<CarColor> queue)
+        public TunnelModel(
+            int id,
+            GridPos position,
+            Direction spawnDirection,
+            IEnumerable<CarColor> queue,
+            bool rotateClockwiseOnSpawn = false)
         {
             Id = id;
             Position = position;
             SpawnDirection = spawnDirection;
             SpawnCell = position.Offset(spawnDirection);
+            RotateClockwiseOnSpawn = rotateClockwiseOnSpawn;
             _queue = new Queue<CarColor>(queue);
+        }
+
+        internal void SetSpawnDirection(Direction newDirection)
+        {
+            SpawnDirection = newDirection;
+            SpawnCell = Position.Offset(newDirection);
         }
 
         public bool TryDequeue(out CarColor color)

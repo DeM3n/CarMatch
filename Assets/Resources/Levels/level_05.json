@@ -1,74 +1,111 @@
 {
   "levelId": 5,
   "levelName": "Gio Cao Diem",
-  "width": 6,
-  "height": 6,
+  "width": 7,
+  "height": 7,
   "trayCapacity": 7,
   "cars": [
     { "x": 1, "y": 0, "color": "Red", "isMystery": false },
     { "x": 2, "y": 0, "color": "Orange", "isMystery": false },
-    { "x": 4, "y": 0, "color": "Blue", "isMystery": false },
+    { "x": 3, "y": 0, "color": "Blue", "isMystery": false },
 
     { "x": 0, "y": 1, "color": "Purple", "isMystery": false },
     { "x": 1, "y": 1, "color": "Blue", "isMystery": false },
     { "x": 2, "y": 1, "color": "Yellow", "isMystery": false },
-    { "x": 4, "y": 1, "color": "Orange", "isMystery": false },
-    { "x": 5, "y": 1, "color": "Red", "isMystery": false },
+    { "x": 3, "y": 1, "color": "Green", "isMystery": false },
+    { "x": 5, "y": 1, "color": "Orange", "isMystery": false },
 
-    { "x": 1, "y": 2, "color": "Green", "isMystery": false },
+    { "x": 1, "y": 2, "color": "Red", "isMystery": false },
     { "x": 2, "y": 2, "color": "Purple", "isMystery": false },
-    { "x": 3, "y": 2, "color": "Green", "isMystery": false },
-    { "x": 4, "y": 2, "color": "Yellow", "isMystery": false },
+    { "x": 4, "y": 2, "color": "Green", "isMystery": false },
+    { "x": 5, "y": 2, "color": "Yellow", "isMystery": false },
+    { "x": 6, "y": 2, "color": "Orange", "isMystery": false },
 
-    { "x": 1, "y": 3, "color": "Red", "isMystery": false },
+    { "x": 1, "y": 3, "color": "Green", "isMystery": false },
     { "x": 2, "y": 3, "color": "Blue", "isMystery": false },
-    { "x": 3, "y": 3, "color": "Purple", "isMystery": false },
-    { "x": 4, "y": 3, "color": "Red", "isMystery": false },
+    { "x": 4, "y": 3, "color": "Purple", "isMystery": false },
+    { "x": 5, "y": 3, "color": "Red", "isMystery": false },
+    { "x": 6, "y": 3, "color": "Blue", "isMystery": false },
 
     { "x": 0, "y": 4, "color": "Orange", "isMystery": false },
     { "x": 1, "y": 4, "color": "Blue", "isMystery": false },
-    { "x": 4, "y": 4, "color": "Purple", "isMystery": false },
-    { "x": 5, "y": 4, "color": "Yellow", "isMystery": false },
+    { "x": 3, "y": 4, "color": "Red", "isMystery": false },
+    { "x": 5, "y": 4, "color": "Purple", "isMystery": false },
 
+    { "x": 2, "y": 5, "color": "Orange", "isMystery": false },
     { "x": 3, "y": 5, "color": "Green", "isMystery": false },
-    { "x": 4, "y": 5, "color": "Blue", "isMystery": false }
+    { "x": 4, "y": 5, "color": "Blue", "isMystery": false },
+    { "x": 5, "y": 5, "color": "Orange", "isMystery": false },
+    { "x": 6, "y": 5, "color": "Yellow", "isMystery": false },
+
+    { "x": 3, "y": 6, "color": "Yellow", "isMystery": false },
+    { "x": 5, "y": 6, "color": "Red", "isMystery": false }
   ],
   "walls": [
     { "x": 0, "y": 0 },
-    { "x": 3, "y": 0 },
-    { "x": 5, "y": 0 },
-    { "x": 0, "y": 2 },
-    { "x": 5, "y": 3 },
-    { "x": 2, "y": 4 },
+    { "x": 6, "y": 0 },
+    { "x": 3, "y": 2 },
+    { "x": 3, "y": 3 },
     { "x": 0, "y": 5 },
-    { "x": 2, "y": 5 },
-    { "x": 5, "y": 5 }
+    { "x": 0, "y": 6 },
+    { "x": 1, "y": 6 },
+    { "x": 2, "y": 6 },
+    { "x": 6, "y": 6 }
   ],
   "crates": [
-    { "x": 3, "y": 1 },
-    { "x": 3, "y": 4 }
+    { "x": 4, "y": 1, "hiddenColor": "Orange" },
+    { "x": 2, "y": 4, "hiddenColor": "Red" },
+    { "x": 4, "y": 4, "hiddenColor": "Orange" },
+    { "x": 1, "y": 5, "hiddenColor": "Red" }
   ],
   "tunnels": [
+    {
+      "x": 5,
+      "y": 0,
+      "spawnDirection": "Down",
+      "rotateClockwiseOnSpawn": false,
+      "queue": ["Yellow", "Purple", "Red", "Green", "Blue", "Orange"]
+    },
     {
       "x": 0,
       "y": 3,
       "spawnDirection": "Right",
-      "queue": ["Orange", "Blue", "Purple", "Red"]
+      "rotateClockwiseOnSpawn": true,
+      "queue": ["Orange", "Yellow", "Blue", "Purple", "Red"]
+    },
+    {
+      "x": 6,
+      "y": 4,
+      "spawnDirection": "Left",
+      "rotateClockwiseOnSpawn": true,
+      "queue": ["Green", "Yellow", "Red", "Orange"]
     }
   ],
   "elevators": [
     {
       "x": 1,
       "y": 0,
-      "width": 2,
+      "width": 3,
       "height": 2,
       "floors": [
         {
           "cars": [
-            { "localX": 0, "localY": 0, "color": "Red", "isMystery": false },
-            { "localX": 1, "localY": 0, "color": "Orange", "isMystery": false },
-            { "localX": 0, "localY": 1, "color": "Purple", "isMystery": false },
-            { "localX": 1, "localY": 1, "color": "Orange", "isMystery": false }
+            { "localX": 0, "localY": 0, "color": "Green", "isMystery": false },
+            { "localX": 1, "localY": 0, "color": "Yellow", "isMystery": false },
+            { "localX": 2, "localY": 0, "color": "Purple", "isMystery": false },
+            { "localX": 0, "localY": 1, "color": "Red", "isMystery": false },
+            { "localX": 1, "localY": 1, "color": "Blue", "isMystery": false },
+            { "localX": 2, "localY": 1, "color": "Orange", "isMystery": false }
+          ]
+        },
+        {
+          "cars": [
+            { "localX": 0, "localY": 0, "color": "Purple", "isMystery": false },
+            { "localX": 1, "localY": 0, "color": "Green", "isMystery": false },
+            { "localX": 2, "localY": 0, "color": "Yellow", "isMystery": false },
+            { "localX": 0, "localY": 1, "color": "Red", "isMystery": false },
+            { "localX": 1, "localY": 1, "color": "Green", "isMystery": false },
+            { "localX": 2, "localY": 1, "color": "Purple", "isMystery": false }
           ]
         }
       ]
@@ -76,9 +113,9 @@
   ],
   "darkZones": [
     {
-      "x": 3,
+      "x": 4,
       "y": 2,
-      "width": 2,
+      "width": 3,
       "height": 2,
       "switchX": 1,
       "switchY": 4,
@@ -86,7 +123,7 @@
     }
   ],
   "colorGates": [
-    { "x": 1, "y": 5, "allowedColor": "Red" },
-    { "x": 5, "y": 2, "allowedColor": "Orange" }
+    { "x": 0, "y": 2, "allowedColor": "Red" },
+    { "x": 6, "y": 1, "allowedColor": "Orange" }
   ]
 }

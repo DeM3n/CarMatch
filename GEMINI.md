@@ -1,66 +1,60 @@
 ---
-description: Project-wide engineering, architecture, level-data, WebGL, and assignment rules for Car Match.
+description: Project rules for Car Match covering assignment requirements, Unity architecture, level data, WebGL builds, and testing.
 ---
 
-# Workspace Rules — Car Match Assignment
+# Workspace rules for Car Match
 
-Đây là bộ quy tắc bắt buộc áp dụng xuyên suốt quá trình phát triển dự án **Car Match** (repo `DeM3n/CarMatch`) trên Unity `6000.6.11f1`, build **WebGL**. Mọi tài liệu thiết kế chi tiết nằm tại `docs/GDD.md`.
+These rules apply to the Car Match project in repository `DeM3n/CarMatch`, built on Unity `6000.6.11f1` for WebGL. Full game design specifications live in `docs/GDD.md`.
 
----
+## 1. Quy tắc tuân thủ đề bài
 
-## 1. Quy tắc Tuân thủ Assignment (Bắt buộc)
-1. **Đúng luật Car Match:**
-   - Xe chỉ được chọn để thoát khi tồn tại đường đi trống (BFS 4 hướng) từ xe ra biên ngoài lưới (`Outer Exit Road`).
-   - Xe thoát ra đi vào khay chứa tối đa `7` ô (`trayCapacity` đọc từ dữ liệu màn), tự động nhóm cạnh xe cùng màu.
-   - Đủ `3` xe cùng màu trong khay → tự động xóa bộ 3 và dồn các xe còn lại sang trái.
-   - Đủ 3 trạng thái bắt buộc: **Thắng** (xóa sạch mọi xe kể cả trong Tunnel & khay), **Thua** (khay đầy 7 ô không tạo được bộ 3, hoặc hết xe có đường thoát), và **Chơi lại (Restart)** mọi lúc.
-2. **100% Data-Driven cho màn chơi:**
-   - Toàn bộ cấu hình màn chơi lưu dưới dạng file JSON riêng biệt trong `Assets/Resources/Levels/` (`level_01.json` … `level_05.json`).
-   - **CẤM** hardcode danh sách màn, tên file màn, hay bố cục màn trong code C#.
-   - Hệ thống phải tự động phát hiện màn mới qua `Resources.LoadAll<TextAsset>("Levels")` và sắp xếp theo `levelId` — thêm `level_06.json` phải hoạt động ngay mà không sửa bất kỳ file `.cs` nào.
-3. **Tính nguyên bản & Trung thực AI:**
-   - Không sao chép mã nguồn, sprite, hay âm thanh từ game gốc. Chỉ dùng hình khối/sprite hình học tối giản tự tạo.
-   - Mọi cột mốc có sử dụng AI hỗ trợ phải được ghi nhận trung thực vào `docs/AI_LOG.md`.
+1. Giữ đúng luật Car Match.
+   - Xe chỉ thoát được khi có đường đi 4 hướng qua các ô `Empty` hoặc `ColorGate` cùng màu dẫn xuống cạnh dưới (`y == height - 1`) hoặc đi qua một `ColorGate` cùng màu nằm trên biên trên, trái hoặc phải. Ba cạnh trên, trái và phải còn lại là tường kín.
+   - Xe thoát khỏi bãi đi vào khay chứa có sức chứa đọc từ `trayCapacity` (mặc định 7 ô) và tự xếp cạnh xe cùng màu.
+   - Khi khay có 3 xe cùng màu đã vào vị trí, hệ thống xóa 3 xe đó và dồn các xe bên phải sang trái.
+   - Game phải có đủ 3 trạng thái: thắng khi xóa sạch xe trên bãi, trong đường hầm, trong thang máy và trong khay; thua khi khay đầy 7 ô mà không tạo được bộ 3 hoặc khi không còn xe nào thoát được; và nút chơi lại hoạt động ở mọi thời điểm.
+2. Lưu toàn bộ màn chơi dưới dạng dữ liệu tách rời.
+   - Đặt cấu hình mỗi màn chơi trong một file JSON riêng tại `Assets/Resources/Levels/` (`level_01.json` đến `level_05.json`).
+   - Không viết cứng danh sách màn, tên file màn hay bố cục màn trong code C#.
+   - Nạp toàn bộ màn qua `Resources.LoadAll<TextAsset>("Levels")` và sắp xếp tăng dần theo `levelId`. Khi thêm `level_06.json`, game phải nhận màn mới mà không cần sửa file `.cs`.
+3. Giữ tính nguyên bản và ghi nhật ký AI trung thực.
+   - Không sao chép mã nguồn, hình ảnh hay âm thanh từ game gốc. Chỉ dùng khối màu hình học tạo bằng code trong Unity.
+   - Ghi lại mọi mốc công việc có dùng AI vào `docs/AI_LOG.md`.
 
----
+## 2. Quy tắc kiến trúc và lập trình
 
-## 2. Quy tắc Kiến trúc & Coding (Unity C#)
-1. **Tách biệt Core Logic và Unity View:**
-   - Thư mục `Assets/_Project/Scripts/Core/` chỉ chứa **Pure C#** (không `using UnityEngine;` trừ khi thật cần kiểu dữ liệu cơ bản, không kế thừa `MonoBehaviour`). Toàn bộ luật di chuyển BFS, xử lý Crate/Tunnel/Mystery, quản lý Tray, kiểm tra Win/Lose phải nằm ở tầng Core để dễ viết Unit Test.
-   - Thư mục `Assets/_Project/Scripts/Gameplay/` và `UI/` chỉ làm nhiệm vụ hiển thị, animation, nhận input và gọi vào Core.
-2. **Cấu trúc thư mục chuẩn:**
-   - Mọi asset/script tự viết đặt trong `Assets/_Project/` (không viết lẫn vào `Assets/Welcome/` hay thư mục mẫu của template).
-   - File dữ liệu màn chơi đặt tại `Assets/Resources/Levels/`.
-3. **Tương thích tuyệt đối với WebGL:**
-   - **CẤM** dùng `System.IO.File`, `Directory.GetFiles`, `System.Threading.Thread` trong runtime gameplay code.
-   - Mọi thao tác đọc dữ liệu màn chơi dùng `Resources.LoadAll<TextAsset>("Levels")`.
-   - Hỗ trợ đầy đủ cả chuột (Desktop Web) lẫn chạm (Mobile Web); ưu tiên Unity UI / Physics2D raycast hoặc Pointer Events gọn nhẹ.
-   - Tối ưu single-scene (`Assets/_Project/Scenes/Main.unity`), hạn chế cấp phát rác (GC alloc) trong `Update()`.
-4. **Input & Animation Safety:**
-   - Đặt chỗ (reserve) slot khay ngay khi người chơi bấm chọn xe hợp lệ để tránh race-condition khi click nhanh liên tiếp.
-   - Chỉ kích hoạt kết quả **Lose (Tray Full)** khi không còn xe nào đang di chuyển vào khay và không còn match-3 chờ xử lý.
-5. **Coding Conventions:**
-   - Namespace thống nhất: `CarMatch.Core`, `CarMatch.Data`, `CarMatch.Gameplay`, `CarMatch.UI`.
-   - Đặt tên PascalCase cho class/method/property, `_camelCase` cho private field, `[SerializeField]` thay vì `public` field trên MonoBehaviour.
-   - Không để lại compiler warning hoặc lỗi đỏ trong Unity Console.
+1. Tách logic lõi khỏi lớp hiển thị Unity.
+   - Thư mục `Assets/_Project/Scripts/Core/` chỉ chứa code C# thuần với `"noEngineReferences": true` trong `CarMatch.Core.asmdef` và không kế thừa `MonoBehaviour`. Mọi luật về đường đi BFS, thùng gỗ, đường hầm, thang máy, vùng tối, cổng màu, khay chứa và trạng thái thắng thua nằm trong tầng này.
+   - Thư mục `Assets/_Project/Scripts/Gameplay/` và `Assets/_Project/Scripts/UI/` chỉ nhận thao tác người chơi, gọi `GameSession` và chạy hiển thị hoặc hoạt ảnh.
+2. Giữ cấu trúc thư mục gọn gàng.
+   - Đặt toàn bộ mã nguồn và tài nguyên tự tạo trong `Assets/_Project/`. Không sửa hoặc viết lẫn vào `Assets/Welcome/`.
+   - Đặt toàn bộ file JSON màn chơi trong `Assets/Resources/Levels/`.
+3. Đảm bảo chạy ổn định trên WebGL.
+   - Không dùng `System.IO.File`, `Directory.GetFiles` hay `System.Threading.Thread` trong code gameplay runtime.
+   - Chỉ đọc dữ liệu màn chơi bằng `Resources.LoadAll<TextAsset>("Levels")`.
+   - Hỗ trợ cả chuột trên máy tính và chạm trên điện thoại thông qua Unity UI và `InputSystemUIInputModule`.
+   - Giữ toàn bộ gameplay trong một scene duy nhất tại `Assets/_Project/Scenes/Main.unity` và tránh cấp phát bộ nhớ thừa trong `Update()`.
+4. Xử lý an toàn khi người chơi bấm nhanh.
+   - Đặt chỗ ô khay ngay lúc bấm chọn xe hợp lệ để tránh vượt quá `trayCapacity` khi bấm liên tiếp.
+   - Chỉ báo thua do đầy khay khi không còn xe đang di chuyển vào khay và không còn bộ 3 chờ xóa.
+5. Thống nhất quy ước viết code C#.
+   - Dùng 4 namespace: `CarMatch.Core`, `CarMatch.Data`, `CarMatch.Gameplay` và `CarMatch.UI`.
+   - Đặt tên PascalCase cho class, method và property. Đặt tên `_camelCase` cho private field. Dùng `[SerializeField]` thay vì `public` field trên `MonoBehaviour`.
+   - Không để lại lỗi biên dịch hoặc cảnh báo trong Unity Console.
 
----
+## 3. Quy tắc dữ liệu và kiểm định màn chơi
 
-## 3. Quy tắc Thiết kế & Kiểm định Dữ liệu Màn chơi
-1. **Hệ tọa độ thống nhất:** `(0, 0)` ở góc **trên-trái** (`x` tăng sang phải, `y` tăng xuống dưới). Khi render lên thế giới 2D Unity (`+Y` hướng lên), tầng View chịu trách nhiệm đảo trục `Y` nhất quán.
-2. **Bắt buộc hợp lệ toán học (`LevelValidator`):**
-   - Tổng số xe của **mỗi màu** (trên lưới + trong mọi `Tunnel.queue`) phải **chia hết cho 3**.
-   - Không có 2 thực thể trùng tọa độ `(x, y)`; tất cả tọa độ nằm trong `[0..width-1, 0..height-1]`.
-   - Mọi `Tunnel` phải có ô cửa ra hợp lệ trong lưới.
-   - Mỗi màn trong 5 màn chính phải được kiểm chứng giải được (solvable) và tăng dần độ khó rõ rệt theo đúng lộ trình trong `docs/GDD.md`.
+1. Dùng hệ tọa độ lưới thống nhất. Gốc `(0, 0)` nằm ở góc trên bên trái, `x` tăng sang phải và `y` tăng xuống dưới. Tầng View đảo trục Y khi vẽ lên Unity.
+2. Kiểm định mọi màn chơi bằng `LevelValidator`.
+   - Tổng số xe của mỗi màu trên bãi, trong mọi `Tunnel.queue` và trong mọi tầng `Elevator.floors` phải chia hết cho 3.
+   - Tất cả tọa độ phải nằm trong phạm vi `0` đến `width - 1` và `0` đến `height - 1`, không có hai thực thể trùng ô.
+   - Mọi `Tunnel` phải có ô xuất hầm hợp lệ trong lưới và không trùng tường, hầm khác, cổng màu hay sàn thang máy.
+   - Mọi `DarkZone` khóa tương tác phải đặt ô công tắc đèn nằm ngoài vùng tối của chính nó.
+   - Cả 5 màn chính phải vượt qua bài kiểm thử giải tự động trong `LevelResourcesTests.cs` và tăng dần độ khó theo `docs/GDD.md`.
 
----
+## 4. Quy tắc làm việc với Unity MCP, kiểm thử và Git
 
-## 4. Quy tắc Làm việc với Unity MCP, Testing & Git
-1. **Unity MCP First:** Khi thao tác Scene, Prefab, GameObject, Script hoặc kiểm tra Console/Tests trong Unity, ưu tiên dùng `unityMCP` tools và kiểm tra `read_console` sạch lỗi sau mỗi thay đổi lớn.
-2. **Kiểm thử bắt buộc:**
-   - Viết Unity EditMode tests kiểm tra Core Logic (BFS pathfinding, Crate break, Tunnel spawn, Mystery reveal, Tray auto-group & match-3, Win/Lose detection) và test tự động validate toàn bộ file JSON trong `Assets/Resources/Levels/`.
-3. **Git Hygiene:**
-   - Không commit các thư mục sinh tự động (`Library/`, `Temp/`, `Logs/`, `UserSettings/`, `Builds/`).
-   - Commit gọn gàng theo từng milestone rõ ràng (ví dụ: `docs: add GDD and rules`, `feat(core): implement board and tray logic`, `feat(levels): add 5 data-driven levels`, ...).
-4. **Cập nhật Nhật ký AI:** Sau mỗi milestone hoàn thành, cập nhật tóm tắt prompt, kết quả AI tạo ra và phần kiểm tra/chỉnh sửa của sinh viên vào `docs/AI_LOG.md`.
+1. Ưu tiên dùng các công cụ `unityMCP` khi thao tác scene, làm mới asset, đọc Console hoặc chạy test. Sau mỗi đợt thay đổi lớn, kiểm tra `read_console` để chắc chắn không có lỗi.
+2. Duy trì bộ kiểm thử EditMode trong `Assets/_Project/Tests/EditMode/` bao phủ BFS, phá thùng, đường hầm, thang máy, vùng tối, cổng màu, khay 7 ô, điều kiện thắng thua và xác thực toàn bộ JSON trong `Assets/Resources/Levels/`.
+3. Không commit các thư mục sinh tự động gồm `Library/`, `Temp/`, `Logs/`, `UserSettings/` và `Builds/`. Chia commit gọn theo từng cột mốc.
+4. Cập nhật `docs/AI_LOG.md` sau mỗi cột mốc gồm yêu cầu chính, kết quả AI tạo ra và phần kiểm tra thực tế.

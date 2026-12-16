@@ -1,56 +1,82 @@
 {
   "levelId": 4,
   "levelName": "Tang Ham Mat Dien",
-  "width": 6,
-  "height": 5,
+  "width": 7,
+  "height": 6,
   "trayCapacity": 7,
   "cars": [
-    { "x": 0, "y": 0, "color": "Red", "isMystery": false },
-    { "x": 1, "y": 0, "color": "Blue", "isMystery": false },
+    { "x": 2, "y": 0, "color": "Red", "isMystery": false },
     { "x": 4, "y": 0, "color": "Green", "isMystery": false },
+    { "x": 5, "y": 0, "color": "Blue", "isMystery": false },
 
-    { "x": 0, "y": 1, "color": "Green", "isMystery": false },
-    { "x": 1, "y": 1, "color": "Red", "isMystery": false },
-    { "x": 3, "y": 1, "color": "Blue", "isMystery": false },
-    { "x": 4, "y": 1, "color": "Yellow", "isMystery": false },
-    { "x": 5, "y": 1, "color": "Red", "isMystery": false },
+    { "x": 0, "y": 1, "color": "Red", "isMystery": false },
+    { "x": 1, "y": 1, "color": "Blue", "isMystery": false },
+    { "x": 2, "y": 1, "color": "Green", "isMystery": false },
+    { "x": 4, "y": 1, "color": "Blue", "isMystery": false },
+    { "x": 5, "y": 1, "color": "Yellow", "isMystery": false },
+    { "x": 6, "y": 1, "color": "Red", "isMystery": false },
 
     { "x": 0, "y": 2, "color": "Yellow", "isMystery": false },
     { "x": 1, "y": 2, "color": "Blue", "isMystery": false },
-    { "x": 2, "y": 2, "color": "Green", "isMystery": false },
-    { "x": 3, "y": 2, "color": "Purple", "isMystery": false },
-    { "x": 4, "y": 2, "color": "Red", "isMystery": false },
-    { "x": 5, "y": 2, "color": "Purple", "isMystery": false },
+    { "x": 4, "y": 2, "color": "Purple", "isMystery": false },
+    { "x": 5, "y": 2, "color": "Red", "isMystery": false },
+    { "x": 6, "y": 2, "color": "Purple", "isMystery": false },
 
-    { "x": 0, "y": 3, "color": "Blue", "isMystery": false },
     { "x": 2, "y": 3, "color": "Red", "isMystery": false },
-    { "x": 3, "y": 3, "color": "Green", "isMystery": false },
-    { "x": 4, "y": 3, "color": "Yellow", "isMystery": false },
-    { "x": 5, "y": 3, "color": "Blue", "isMystery": false },
+    { "x": 4, "y": 3, "color": "Green", "isMystery": false },
+    { "x": 5, "y": 3, "color": "Yellow", "isMystery": false },
+    { "x": 6, "y": 3, "color": "Blue", "isMystery": false },
 
-    { "x": 1, "y": 4, "color": "Green", "isMystery": false },
-    { "x": 4, "y": 4, "color": "Purple", "isMystery": false }
+    { "x": 1, "y": 4, "color": "Yellow", "isMystery": false },
+    { "x": 2, "y": 4, "color": "Blue", "isMystery": false },
+    { "x": 4, "y": 4, "color": "Red", "isMystery": false },
+    { "x": 5, "y": 4, "color": "Purple", "isMystery": false },
+
+    { "x": 1, "y": 5, "color": "Green", "isMystery": false },
+    { "x": 2, "y": 5, "color": "Red", "isMystery": false },
+    { "x": 4, "y": 5, "color": "Yellow", "isMystery": false },
+    { "x": 5, "y": 5, "color": "Green", "isMystery": false }
   ],
   "walls": [
-    { "x": 2, "y": 0 },
-    { "x": 2, "y": 4 }
+    { "x": 0, "y": 0 },
+    { "x": 3, "y": 0 },
+    { "x": 3, "y": 1 },
+    { "x": 0, "y": 3 },
+    { "x": 3, "y": 3 },
+    { "x": 6, "y": 4 },
+    { "x": 0, "y": 5 },
+    { "x": 6, "y": 5 }
   ],
   "crates": [
-    { "x": 2, "y": 1 },
-    { "x": 1, "y": 3 }
+    { "x": 2, "y": 2, "hiddenColor": "Purple" },
+    { "x": 3, "y": 2, "hiddenColor": "Red" },
+    { "x": 1, "y": 3, "hiddenColor": "Purple" },
+    { "x": 3, "y": 4, "hiddenColor": "Red" }
   ],
   "tunnels": [
     {
-      "x": 5,
+      "x": 1,
+      "y": 0,
+      "spawnDirection": "Down",
+      "queue": ["Green", "Yellow", "Blue", "Purple", "Green", "Red"]
+    },
+    {
+      "x": 6,
       "y": 0,
       "spawnDirection": "Left",
-      "queue": ["Red", "Blue", "Green"]
+      "queue": ["Yellow", "Purple", "Green", "Blue", "Yellow", "Purple"]
+    },
+    {
+      "x": 0,
+      "y": 4,
+      "spawnDirection": "Right",
+      "queue": ["Red", "Green", "Blue", "Yellow", "Purple", "Red"]
     }
   ],
   "elevators": [],
   "darkZones": [
     {
-      "x": 3,
+      "x": 4,
       "y": 1,
       "width": 3,
       "height": 3,

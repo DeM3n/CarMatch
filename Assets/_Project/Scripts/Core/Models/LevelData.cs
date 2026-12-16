@@ -13,7 +13,7 @@ namespace CarMatch.Core
         public int trayCapacity = 7;
         public List<CarSpawnData> cars = new List<CarSpawnData>();
         public List<CellCoordData> walls = new List<CellCoordData>();
-        public List<CellCoordData> crates = new List<CellCoordData>();
+        public List<CrateSpawnData> crates = new List<CrateSpawnData>();
         public List<TunnelSpawnData> tunnels = new List<TunnelSpawnData>();
         public List<ElevatorSpawnData> elevators = new List<ElevatorSpawnData>();
         public List<DarkZoneSpawnData> darkZones = new List<DarkZoneSpawnData>();
@@ -82,11 +82,20 @@ namespace CarMatch.Core
     }
 
     [Serializable]
+    public class CrateSpawnData
+    {
+        public int x;
+        public int y;
+        public string hiddenColor;
+    }
+
+    [Serializable]
     public class TunnelSpawnData
     {
         public int x;
         public int y;
         public string spawnDirection;
+        public bool rotateClockwiseOnSpawn;
         public List<string> queue = new List<string>();
     }
 }

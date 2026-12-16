@@ -17,7 +17,7 @@ namespace CarMatch.Core
         private readonly Dictionary<int, CarModel> _allCarsById = new Dictionary<int, CarModel>();
         private readonly Dictionary<GridPos, CarModel> _boardCarsByPos = new Dictionary<GridPos, CarModel>();
         private readonly HashSet<GridPos> _walls = new HashSet<GridPos>();
-        private readonly HashSet<GridPos> _crates = new HashSet<GridPos>();
+        private readonly Dictionary<GridPos, CarColor?> _crates = new Dictionary<GridPos, CarColor?>();
         private readonly List<TunnelModel> _tunnels = new List<TunnelModel>();
         private readonly List<ElevatorModel> _elevators = new List<ElevatorModel>();
         private readonly List<DarkZoneModel> _darkZones = new List<DarkZoneModel>();
@@ -29,7 +29,7 @@ namespace CarMatch.Core
         public int Height { get; }
         public IReadOnlyCollection<CarModel> BoardCars => _boardCarsByPos.Values;
         public IReadOnlyCollection<GridPos> Walls => _walls;
-        public IReadOnlyCollection<GridPos> Crates => _crates;
+        public IReadOnlyCollection<GridPos> Crates => _crates.Keys;
         public IReadOnlyList<TunnelModel> Tunnels => _tunnels;
         public IReadOnlyList<ElevatorModel> Elevators => _elevators;
         public IReadOnlyList<DarkZoneModel> DarkZones => _darkZones;
@@ -61,8 +61,24 @@ namespace CarMatch.Core
             }
         }
 
+        public int RemainingCrateCars
+        {
+            get
+            {
+                int total = 0;
+                foreach (CarColor? hidden in _crates.Values)
+                {
+                    if (hidden.HasValue)
+                    {
+                        total++;
+                    }
+                }
+                return total;
+            }
+        }
+
         public int RemainingCarsOnBoardAndTunnels => _boardCarsByPos.Count + RemainingTunnelCars;
-        public int RemainingCarsOutsideTray => _boardCarsByPos.Count + RemainingTunnelCars + RemainingElevatorCars;
+        public int RemainingCarsOutsideTray => _boardCarsByPos.Count + RemainingTunnelCars + RemainingElevatorCars + RemainingCrateCars;
 
         public bool HasAnyMovableCar
         {
@@ -108,6 +124,14 @@ namespace CarMatch.Core
             return pos.X == 0 || pos.X == Width - 1 || pos.Y == 0 || pos.Y == Height - 1;
         }
 
+        /// <summary>
+        /// Only the bottom edge (facing the Holding Tray) is an open exit; Top, Left, and Right are closed walls.
+        /// </summary>
+        public bool IsExitCell(GridPos pos)
+        {
+            return pos.Y == Height - 1;
+        }
+
         public CellType GetCell(GridPos pos)
         {
             if (!IsInBounds(pos))
@@ -131,6 +155,11 @@ namespace CarMatch.Core
         public bool TryGetColorGateAt(GridPos pos, out ColorGateModel gate)
         {
             return _colorGates.TryGetValue(pos, out gate);
+        }
+
+        public bool CrateHasHiddenCar(GridPos pos)
+        {
+            return _crates.TryGetValue(pos, out CarColor? color) && color.HasValue;
         }
 
         public bool TryGetExitPath(int carId, out List<GridPos> path)
@@ -159,7 +188,9 @@ namespace CarMatch.Core
             out CarModel removedCar,
             out List<GridPos> exitPath,
             out List<GridPos> brokenCrates,
+            out List<CarModel> spawnedFromCrates,
             out List<CarModel> spawnedFromTunnels,
+            out List<TunnelRotationResult> rotatedTunnels,
             out List<ElevatorTriggerResult> triggeredElevators,
             out List<DarkZoneLitResult> litDarkZones,
             out List<CarModel> revealedMysteryCars)
@@ -167,7 +198,9 @@ namespace CarMatch.Core
             removedCar = null;
             exitPath = null;
             brokenCrates = new List<GridPos>();
+            spawnedFromCrates = new List<CarModel>();
             spawnedFromTunnels = new List<CarModel>();
+            rotatedTunnels = new List<TunnelRotationResult>();
             triggeredElevators = new List<ElevatorTriggerResult>();
             litDarkZones = new List<DarkZoneLitResult>();
             revealedMysteryCars = new List<CarModel>();
@@ -196,8 +229,8 @@ namespace CarMatch.Core
             car.IsRevealed = true;
             removedCar = car;
 
-            BreakAdjacentCrates(oldPos, brokenCrates);
-            SpawnFromEligibleTunnels(spawnedFromTunnels);
+            BreakAdjacentCrates(oldPos, brokenCrates, spawnedFromCrates);
+            SpawnFromEligibleTunnels(spawnedFromTunnels, rotatedTunnels);
             TriggerClearedElevators(triggeredElevators);
             UpdateDarkZoneLighting(litDarkZones);
             RecalculateMovabilityAndMystery(revealedMysteryCars);
@@ -231,10 +264,22 @@ namespace CarMatch.Core
             {
                 for (int i = 0; i < levelData.crates.Count; i++)
                 {
-                    GridPos pos = new GridPos(levelData.crates[i].x, levelData.crates[i].y);
+                    CrateSpawnData crateData = levelData.crates[i];
+                    GridPos pos = new GridPos(crateData.x, crateData.y);
                     EnsureEmptyForInit(pos);
+
+                    CarColor? hiddenColor = null;
+                    if (!string.IsNullOrWhiteSpace(crateData.hiddenColor))
+                    {
+                        if (!CarColorParser.TryParse(crateData.hiddenColor, out CarColor parsed))
+                        {
+                            throw new ArgumentException($"Invalid crate hiddenColor '{crateData.hiddenColor}' at {pos}.");
+                        }
+                        hiddenColor = parsed;
+                    }
+
                     _grid[pos.X, pos.Y] = CellType.Crate;
-                    _crates.Add(pos);
+                    _crates[pos] = hiddenColor;
                 }
             }
 
@@ -282,7 +327,7 @@ namespace CarMatch.Core
                         }
                     }
 
-                    var tunnel = new TunnelModel(i + 1, pos, dir, queueColors);
+                    var tunnel = new TunnelModel(i + 1, pos, dir, queueColors, data.rotateClockwiseOnSpawn);
                     if (!IsInBounds(tunnel.SpawnCell))
                     {
                         throw new ArgumentException($"Tunnel at {pos} has out-of-bounds spawn cell {tunnel.SpawnCell}.");
@@ -382,7 +427,7 @@ namespace CarMatch.Core
                 }
             }
 
-            SpawnFromEligibleTunnels(null);
+            SpawnFromEligibleTunnels(null, null);
             TriggerClearedElevators(null);
             UpdateDarkZoneLighting(null);
             RecalculateMovabilityAndMystery(null);
@@ -410,7 +455,7 @@ namespace CarMatch.Core
             return car;
         }
 
-        private void BreakAdjacentCrates(GridPos vacatedPos, List<GridPos> brokenCrates)
+        private void BreakAdjacentCrates(GridPos vacatedPos, List<GridPos> brokenCrates, List<CarModel> spawnedFromCrates)
         {
             for (int i = 0; i < OrthogonalDirections.Length; i++)
             {
@@ -422,14 +467,24 @@ namespace CarMatch.Core
 
                 if (_grid[neighbor.X, neighbor.Y] == CellType.Crate)
                 {
-                    _grid[neighbor.X, neighbor.Y] = CellType.Empty;
+                    _crates.TryGetValue(neighbor, out CarColor? hiddenColor);
                     _crates.Remove(neighbor);
                     brokenCrates.Add(neighbor);
+
+                    if (hiddenColor.HasValue)
+                    {
+                        CarModel spawnedCar = SpawnCar(neighbor, hiddenColor.Value, isMystery: false);
+                        spawnedFromCrates.Add(spawnedCar);
+                    }
+                    else
+                    {
+                        _grid[neighbor.X, neighbor.Y] = CellType.Empty;
+                    }
                 }
             }
         }
 
-        private void SpawnFromEligibleTunnels(List<CarModel> spawned)
+        private void SpawnFromEligibleTunnels(List<CarModel> spawned, List<TunnelRotationResult> rotated)
         {
             bool spawnedAny;
             do
@@ -453,9 +508,60 @@ namespace CarMatch.Core
                         CarModel spawnedCar = SpawnCar(tunnel.SpawnCell, nextColor, isMystery: false);
                         spawned?.Add(spawnedCar);
                         spawnedAny = true;
+
+                        if (tunnel.RotateClockwiseOnSpawn)
+                        {
+                            Direction prevDir = tunnel.SpawnDirection;
+                            Direction nextDir = FindNextValidClockwiseDirection(tunnel);
+                            if (nextDir != prevDir)
+                            {
+                                tunnel.SetSpawnDirection(nextDir);
+                                rotated?.Add(new TunnelRotationResult(tunnel.Id, prevDir, nextDir));
+                            }
+                        }
                     }
                 }
             } while (spawnedAny);
+        }
+
+        private Direction FindNextValidClockwiseDirection(TunnelModel tunnel)
+        {
+            Direction candidate = tunnel.SpawnDirection;
+            for (int step = 0; step < 4; step++)
+            {
+                candidate = candidate.RotateClockwise();
+                GridPos cell = tunnel.Position.Offset(candidate);
+                if (IsValidTunnelSpawnTarget(cell))
+                {
+                    return candidate;
+                }
+            }
+
+            return tunnel.SpawnDirection;
+        }
+
+        private bool IsValidTunnelSpawnTarget(GridPos cell)
+        {
+            if (!IsInBounds(cell))
+            {
+                return false;
+            }
+
+            CellType type = _grid[cell.X, cell.Y];
+            if (type == CellType.Wall || type == CellType.Tunnel || type == CellType.ColorGate)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < _elevators.Count; i++)
+            {
+                if (_elevators[i].Contains(cell))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private void TriggerClearedElevators(List<ElevatorTriggerResult> triggered)

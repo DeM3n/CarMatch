@@ -29,7 +29,7 @@ namespace CarMatch.Core
                 return false;
             }
 
-            if (board.IsBorderCell(start))
+            if (board.IsExitCell(start))
             {
                 path = new List<GridPos> { start };
                 return true;
@@ -64,7 +64,8 @@ namespace CarMatch.Core
                     visited[next.X, next.Y] = true;
                     parent[next] = current;
 
-                    if (board.IsBorderCell(next))
+                    bool isMatchingBorderGate = board.GetCell(next) == CellType.ColorGate && board.IsBorderCell(next);
+                    if (board.IsExitCell(next) || isMatchingBorderGate)
                     {
                         path = ReconstructPath(start, next, parent);
                         return true;

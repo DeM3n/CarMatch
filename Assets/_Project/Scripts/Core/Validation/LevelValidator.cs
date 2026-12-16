@@ -60,9 +60,22 @@ namespace CarMatch.Core
             {
                 for (int i = 0; i < level.crates.Count; i++)
                 {
-                    CellCoordData crate = level.crates[i];
+                    CrateSpawnData crate = level.crates[i];
                     GridPos pos = new GridPos(crate.x, crate.y);
                     ValidatePosition(pos, level.width, level.height, CellType.Crate, occupied, result);
+
+                    if (!string.IsNullOrWhiteSpace(crate.hiddenColor))
+                    {
+                        if (!CarColorParser.TryParse(crate.hiddenColor, out CarColor hiddenColor))
+                        {
+                            result.Errors.Add($"Crate at {pos} has invalid hiddenColor '{crate.hiddenColor}'.");
+                        }
+                        else
+                        {
+                            IncrementColor(colorCounts, hiddenColor);
+                            totalCars++;
+                        }
+                    }
                 }
             }
 

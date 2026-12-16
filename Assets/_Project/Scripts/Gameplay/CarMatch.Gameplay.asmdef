@@ -1,0 +1,19 @@
+{
+    "name": "CarMatch.Gameplay",
+    "rootNamespace": "CarMatch.Gameplay",
+    "references": [
+        "CarMatch.Core",
+        "CarMatch.Data",
+        "CarMatch.UI",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

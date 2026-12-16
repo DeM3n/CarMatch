@@ -71,10 +71,10 @@ namespace CarMatch.Tests
             var session = new GameSession(level);
             GridPos[] picks =
             {
-                new GridPos(0, 0), new GridPos(1, 0),
-                new GridPos(2, 0), new GridPos(3, 0),
-                new GridPos(0, 3), new GridPos(1, 3),
-                new GridPos(2, 3)
+                new GridPos(0, 3), new GridPos(1, 3), // 2 Green (clears bottom exits!)
+                new GridPos(2, 3),                    // 1 Yellow
+                new GridPos(1, 0), new GridPos(0, 0), // 2 Red (1,0 opens path for 0,0)
+                new GridPos(2, 0), new GridPos(3, 0)  // 2 Blue (2,0 opens path for 3,0)
             };
 
             for (int i = 0; i < picks.Length; i++)
@@ -112,9 +112,9 @@ namespace CarMatch.Tests
             var session = new GameSession(level);
             GridPos[] firstSix =
             {
-                new GridPos(0, 0), new GridPos(1, 0), // 2 Red
-                new GridPos(3, 0), new GridPos(0, 3), // 2 Blue
-                new GridPos(2, 3), new GridPos(3, 3)  // 2 Green
+                new GridPos(2, 3), new GridPos(3, 3), // 2 Green (clears bottom exits!)
+                new GridPos(0, 3), new GridPos(3, 0), // 2 Blue
+                new GridPos(1, 0), new GridPos(0, 0)  // 2 Red (1,0 opens path for 0,0)
             };
 
             for (int i = 0; i < firstSix.Length; i++)
@@ -154,7 +154,7 @@ namespace CarMatch.Tests
                 cars = new List<CarSpawnData>
                 {
                     new CarSpawnData { x = 1, y = 1, color = "Red" },
-                    new CarSpawnData { x = 0, y = 0, color = "Red" },
+                    new CarSpawnData { x = 0, y = 2, color = "Red" },
                     new CarSpawnData { x = 2, y = 2, color = "Red" }
                 },
                 walls = new List<CellCoordData>
@@ -167,7 +167,7 @@ namespace CarMatch.Tests
             };
 
             var session = new GameSession(level);
-            session.Board.TryGetBoardCarAt(new GridPos(0, 0), out CarModel c1);
+            session.Board.TryGetBoardCarAt(new GridPos(0, 2), out CarModel c1);
             session.Board.TryGetBoardCarAt(new GridPos(2, 2), out CarModel c2);
 
             session.TrySelectCarImmediate(c1.Id);
