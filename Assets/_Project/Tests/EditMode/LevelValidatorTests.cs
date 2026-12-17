@@ -250,5 +250,96 @@ namespace CarMatch.Tests
 
             Assert.IsFalse(LevelValidator.Validate(invalidLevel).IsValid);
         }
+
+        [Test]
+        public void LevelSolver_SolvesSimpleValidLevel()
+        {
+            var level = new LevelData
+            {
+                levelId = 20,
+                levelName = "Simple Solvable",
+                width = 3,
+                height = 3,
+                trayCapacity = 7,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 2, color = "Red" },
+                    new CarSpawnData { x = 1, y = 2, color = "Red" },
+                    new CarSpawnData { x = 2, y = 2, color = "Red" }
+                }
+            };
+
+            LevelSolveResult result = LevelSolver.Solve(level);
+            Assert.IsTrue(result.IsValid);
+            Assert.IsTrue(result.IsSolvable);
+            Assert.AreEqual(3, result.SolutionCarIds.Count);
+        }
+
+        [Test]
+        public void LevelSolver_DetectsUnsolvableLevel()
+        {
+            // Row y=1 is completely walled off so top Red cars can never exit,
+            // while bottom 2 Red cars are movable initially (passes static validator, fails solver).
+            var level = new LevelData
+            {
+                levelId = 21,
+                levelName = "Trapped Unsolvable",
+                width = 3,
+                height = 3,
+                trayCapacity = 7,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 0, color = "Red" },
+                    new CarSpawnData { x = 0, y = 2, color = "Red" },
+                    new CarSpawnData { x = 1, y = 2, color = "Red" }
+                },
+                walls = new List<CellCoordData>
+                {
+                    new CellCoordData { x = 0, y = 1 },
+                    new CellCoordData { x = 1, y = 1 },
+                    new CellCoordData { x = 2, y = 1 }
+                }
+            };
+
+            LevelSolveResult result = LevelSolver.Solve(level);
+            Assert.IsTrue(result.IsValid);
+            Assert.IsFalse(result.IsSolvable);
+            Assert.IsFalse(result.HitSearchBudget);
+        }
+
+        [Test]
+        public void DisconnectedDarkZoneOrElevator_FailsValidation()
+        {
+            var level = new LevelData
+            {
+                levelId = 22,
+                levelName = "Disconnected Zone",
+                width = 4,
+                height = 4,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 3, color = "Red" },
+                    new CarSpawnData { x = 1, y = 3, color = "Red" },
+                    new CarSpawnData { x = 2, y = 3, color = "Red" }
+                },
+                darkZones = new List<DarkZoneSpawnData>
+                {
+                    new DarkZoneSpawnData
+                    {
+                        cells = new List<CellCoordData>
+                        {
+                            new CellCoordData { x = 0, y = 0 },
+                            new CellCoordData { x = 2, y = 0 } // disconnected gap at (1,0)
+                        },
+                        switchX = 0,
+                        switchY = 3,
+                        lockCarsWhileDark = true
+                    }
+                }
+            };
+
+            LevelValidationResult val = LevelValidator.Validate(level);
+            Assert.IsFalse(val.IsValid);
+        }
     }
 }

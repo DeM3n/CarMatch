@@ -18,6 +18,20 @@ namespace CarMatch.Gameplay
         public static readonly Color SwitchColor = Hex("#F5C542");
         public static readonly Color SwitchLitColor = Hex("#2ECC71");
         public static readonly Color DarkZoneOverlayColor = new Color(0.05f, 0.07f, 0.12f, 0.90f);
+
+        private static readonly Color[] DarkZoneAccentColors =
+        {
+            Hex("#F5C542"), // #1 Amber Yellow
+            Hex("#38E8FF"), // #2 Electric Cyan
+            Hex("#FF6BDB"), // #3 Neon Magenta
+            Hex("#B8FF4A")  // #4 Lime
+        };
+
+        public static Color GetDarkZoneAccentColor(int zeroBasedIndex)
+        {
+            int idx = ((zeroBasedIndex % DarkZoneAccentColors.Length) + DarkZoneAccentColors.Length) % DarkZoneAccentColors.Length;
+            return DarkZoneAccentColors[idx];
+        }
         public static readonly Color MysteryCarColor = Hex("#636E7B");
         public static readonly Color TrayPanelColor = Hex("#1E2430");
         public static readonly Color TraySlotColor = Hex("#12161E");

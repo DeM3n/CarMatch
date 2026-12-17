@@ -21,14 +21,19 @@ namespace CarMatch.Gameplay
         {
             public ElevatorModel Model;
             public RectTransform PlatformRect;
-            public Image PlatformFill;
+            public List<Image> PlatformFills = new List<Image>();
             public Text FloorBadgeText;
         }
 
         private class DarkZoneVisual
         {
             public DarkZoneModel Model;
-            public Image OverlayImage;
+            public int DisplayNumber;
+            public bool IsMultiZone;
+            public Color AccentColor;
+            public GameObject OverlayRoot;
+            public CanvasGroup OverlayCanvasGroup;
+            public List<Image> OverlayFills = new List<Image>();
             public Text OverlayText;
             public Image SwitchFrame;
             public Text SwitchLabel;
@@ -382,40 +387,96 @@ namespace CarMatch.Gameplay
 
         private void BuildElevators(BoardState board)
         {
+            float exposedHalf = _cellSize * 0.5f + 5f;
+            float connectedHalf = (_cellSize + _cellGap) * 0.5f + 0.5f;
+            const float borderThickness = 4f;
+
             for (int i = 0; i < board.Elevators.Count; i++)
             {
                 ElevatorModel elev = board.Elevators[i];
-                Vector2 topLeft = GridToLocalPos(elev.Origin);
-                Vector2 bottomRight = GridToLocalPos(new GridPos(elev.Origin.X + elev.Width - 1, elev.Origin.Y + elev.Height - 1));
-                Vector2 center = (topLeft + bottomRight) * 0.5f;
+                if (elev.Cells.Count == 0)
+                {
+                    continue;
+                }
 
-                float zoneW = elev.Width * _cellSize + (elev.Width - 1) * _cellGap + 10f;
-                float zoneH = elev.Height * _cellSize + (elev.Height - 1) * _cellGap + 10f;
+                var cellSet = new HashSet<GridPos>(elev.Cells);
+                Vector2 center = ComputeCellsLocalCenter(elev.Cells);
 
-                var platform = CreatePanel($"Elevator_{elev.Id}", _elevatorLayer, VisualPalette.ElevatorPlatformColor, true);
-                platform.sizeDelta = new Vector2(zoneW, zoneH);
+                var platformGo = new GameObject($"Elevator_{elev.Id}", typeof(RectTransform));
+                platformGo.transform.SetParent(_elevatorLayer, false);
+                var platform = platformGo.GetComponent<RectTransform>();
+                platform.anchorMin = new Vector2(0.5f, 0.5f);
+                platform.anchorMax = new Vector2(0.5f, 0.5f);
+                platform.pivot = new Vector2(0.5f, 0.5f);
                 platform.anchoredPosition = center;
+                platform.sizeDelta = Vector2.zero;
 
-                var border = CreateImage("Border", platform, ProceduralSpriteLibrary.BorderFrame, VisualPalette.ElevatorBorderColor, true);
-                border.fillCenter = false;
-                Stretch(border.rectTransform, 0f);
+                var fills = new List<Image>(elev.Cells.Count);
+                var borderParent = new GameObject("Borders", typeof(RectTransform));
+                borderParent.transform.SetParent(platform, false);
+                var borderParentRect = borderParent.GetComponent<RectTransform>();
+                borderParentRect.anchorMin = new Vector2(0.5f, 0.5f);
+                borderParentRect.anchorMax = new Vector2(0.5f, 0.5f);
+                borderParentRect.anchoredPosition = Vector2.zero;
+                borderParentRect.sizeDelta = Vector2.zero;
 
-                // Floor badge at top-right corner of elevator frame
+                GridPos badgeCell = elev.Cells[0];
+                for (int c = 0; c < elev.Cells.Count; c++)
+                {
+                    GridPos cell = elev.Cells[c];
+                    if (cell.Y < badgeCell.Y || (cell.Y == badgeCell.Y && cell.X > badgeCell.X))
+                    {
+                        badgeCell = cell;
+                    }
+
+                    bool connUp = cellSet.Contains(cell.Up);
+                    bool connDown = cellSet.Contains(cell.Down);
+                    bool connLeft = cellSet.Contains(cell.Left);
+                    bool connRight = cellSet.Contains(cell.Right);
+
+                    float leftExt = connLeft ? connectedHalf : exposedHalf;
+                    float rightExt = connRight ? connectedHalf : exposedHalf;
+                    float topExt = connUp ? connectedHalf : exposedHalf;
+                    float bottomExt = connDown ? connectedHalf : exposedHalf;
+
+                    Vector2 cellLocal = GridToLocalPos(cell) - center;
+                    Vector2 fillCenter = cellLocal + new Vector2((rightExt - leftExt) * 0.5f, (topExt - bottomExt) * 0.5f);
+                    Vector2 fillSize = new Vector2(leftExt + rightExt, topExt + bottomExt);
+
+                    RectTransform fillRect = CreateSolidRect($"Cell_{cell.X}_{cell.Y}", platform, VisualPalette.ElevatorPlatformColor);
+                    fillRect.anchoredPosition = fillCenter;
+                    fillRect.sizeDelta = fillSize;
+                    fills.Add(fillRect.GetComponent<Image>());
+
+                    AddExposedCellBorders(
+                        borderParentRect,
+                        fillCenter,
+                        fillSize,
+                        connUp,
+                        connDown,
+                        connLeft,
+                        connRight,
+                        borderThickness,
+                        VisualPalette.ElevatorBorderColor);
+                }
+
+                borderParentRect.SetAsLastSibling();
+
+                // Floor badge anchored to top-right-most cell of the elevator shape
+                Vector2 badgeCellLocal = GridToLocalPos(badgeCell) - center;
                 var badgeBg = CreatePanel("FloorBadge", platform, new Color(0.08f, 0.14f, 0.22f, 0.94f), true);
-                badgeBg.anchorMin = new Vector2(1f, 1f);
-                badgeBg.anchorMax = new Vector2(1f, 1f);
                 badgeBg.pivot = new Vector2(1f, 1f);
-                badgeBg.anchoredPosition = new Vector2(-4f, -4f);
-                badgeBg.sizeDelta = new Vector2(96f, 28f);
+                badgeBg.anchoredPosition = badgeCellLocal + new Vector2(exposedHalf - 4f, exposedHalf - 4f);
+                badgeBg.sizeDelta = new Vector2(Mathf.Min(92f, _cellSize * 0.92f), 26f);
 
-                Text badgeText = CreateLabel("BadgeText", badgeBg, FormatElevatorBadge(elev.RemainingFloors), 16, VisualPalette.ElevatorBorderColor);
+                Text badgeText = CreateLabel("BadgeText", badgeBg, FormatElevatorBadge(elev.RemainingFloors), 15, VisualPalette.ElevatorBorderColor);
                 Stretch(badgeText.rectTransform, 2f);
 
                 _elevatorVisuals[elev.Id] = new ElevatorVisual
                 {
                     Model = elev,
                     PlatformRect = platform,
-                    PlatformFill = platform.GetComponent<Image>(),
+                    PlatformFills = fills,
                     FloorBadgeText = badgeText
                 };
             }
@@ -423,9 +484,12 @@ namespace CarMatch.Gameplay
 
         private void BuildLightSwitches(BoardState board)
         {
+            bool isMultiZone = board.DarkZones.Count > 1;
             for (int i = 0; i < board.DarkZones.Count; i++)
             {
                 DarkZoneModel zone = board.DarkZones[i];
+                int displayNumber = i + 1;
+                Color accentColor = VisualPalette.GetDarkZoneAccentColor(i);
 
                 var switchGo = new GameObject($"LightSwitch_{zone.Id}", typeof(RectTransform), typeof(Image));
                 switchGo.transform.SetParent(_switchLayer, false);
@@ -439,7 +503,7 @@ namespace CarMatch.Gameplay
                 frame.sprite = ProceduralSpriteLibrary.BorderFrame;
                 frame.type = Image.Type.Sliced;
                 frame.fillCenter = false;
-                frame.color = zone.IsLit ? VisualPalette.SwitchLitColor : VisualPalette.SwitchColor;
+                frame.color = zone.IsLit ? VisualPalette.SwitchLitColor : accentColor;
                 frame.raycastTarget = false;
 
                 var tagBg = CreatePanel("SwitchTag", rect, new Color(0.10f, 0.12f, 0.16f, 0.92f), true);
@@ -449,12 +513,18 @@ namespace CarMatch.Gameplay
                 tagBg.anchoredPosition = new Vector2(0f, -2f);
                 tagBg.sizeDelta = new Vector2(_cellSize * 0.88f, 24f);
 
-                Text label = CreateLabel("Text", tagBg, zone.IsLit ? "LIGHT ON" : "LIGHT SW", 13, frame.color);
+                string switchText = zone.IsLit
+                    ? (isMultiZone ? $"ON #{displayNumber}" : "LIGHT ON")
+                    : (isMultiZone ? $"SW #{displayNumber}" : "LIGHT SW");
+                Text label = CreateLabel("Text", tagBg, switchText, 13, frame.color);
                 Stretch(label.rectTransform, 1f);
 
                 _darkZoneVisuals[zone.Id] = new DarkZoneVisual
                 {
                     Model = zone,
+                    DisplayNumber = displayNumber,
+                    IsMultiZone = isMultiZone,
+                    AccentColor = accentColor,
                     SwitchFrame = frame,
                     SwitchLabel = label
                 };
@@ -633,40 +703,181 @@ namespace CarMatch.Gameplay
 
         private void BuildDarkZoneOverlays(BoardState board)
         {
+            bool isMultiZone = board.DarkZones.Count > 1;
+            float exposedHalf = _cellSize * 0.5f + 4f;
+            float connectedHalf = (_cellSize + _cellGap) * 0.5f + 0.5f;
+            const float borderThickness = 4f;
+
             for (int i = 0; i < board.DarkZones.Count; i++)
             {
                 DarkZoneModel zone = board.DarkZones[i];
-                Vector2 topLeft = GridToLocalPos(zone.Origin);
-                Vector2 bottomRight = GridToLocalPos(new GridPos(zone.Origin.X + zone.Width - 1, zone.Origin.Y + zone.Height - 1));
-                Vector2 center = (topLeft + bottomRight) * 0.5f;
+                if (zone.Cells.Count == 0)
+                {
+                    continue;
+                }
 
-                float zoneW = zone.Width * _cellSize + (zone.Width - 1) * _cellGap + 8f;
-                float zoneH = zone.Height * _cellSize + (zone.Height - 1) * _cellGap + 8f;
+                int displayNumber = i + 1;
+                Color accentColor = VisualPalette.GetDarkZoneAccentColor(i);
+                Color frameColor = new Color(accentColor.r, accentColor.g, accentColor.b, isMultiZone ? 0.86f : 0.55f);
 
-                var overlayPanel = CreatePanel($"DarkZone_{zone.Id}", _darkOverlayLayer, VisualPalette.DarkZoneOverlayColor, true);
-                overlayPanel.sizeDelta = new Vector2(zoneW, zoneH);
-                overlayPanel.anchoredPosition = center;
+                var cellSet = new HashSet<GridPos>(zone.Cells);
+                Vector2 center = ComputeCellsLocalCenter(zone.Cells);
 
-                var overlayImg = overlayPanel.GetComponent<Image>();
-                overlayImg.raycastTarget = false;
+                var overlayGo = new GameObject($"DarkZone_{zone.Id}", typeof(RectTransform), typeof(CanvasGroup));
+                overlayGo.transform.SetParent(_darkOverlayLayer, false);
+                var overlayRect = overlayGo.GetComponent<RectTransform>();
+                overlayRect.anchorMin = new Vector2(0.5f, 0.5f);
+                overlayRect.anchorMax = new Vector2(0.5f, 0.5f);
+                overlayRect.pivot = new Vector2(0.5f, 0.5f);
+                overlayRect.anchoredPosition = center;
+                overlayRect.sizeDelta = Vector2.zero;
 
-                var frame = CreateImage("DarkFrame", overlayPanel, ProceduralSpriteLibrary.BorderFrame, new Color(0.95f, 0.78f, 0.25f, 0.45f), true);
-                frame.fillCenter = false;
-                Stretch(frame.rectTransform, 0f);
+                var canvasGroup = overlayGo.GetComponent<CanvasGroup>();
+                canvasGroup.blocksRaycasts = false;
+                canvasGroup.interactable = false;
 
-                Text text = CreateLabel("DarkLabel", overlayPanel, "LIGHTS OFF\nCLEAR LIGHT SW", 20, new Color(0.95f, 0.82f, 0.32f, 0.92f));
-                Stretch(text.rectTransform, 10f);
+                var fills = new List<Image>(zone.Cells.Count);
+                var borderParentGo = new GameObject("Borders", typeof(RectTransform));
+                borderParentGo.transform.SetParent(overlayRect, false);
+                var borderParentRect = borderParentGo.GetComponent<RectTransform>();
+                borderParentRect.anchorMin = new Vector2(0.5f, 0.5f);
+                borderParentRect.anchorMax = new Vector2(0.5f, 0.5f);
+                borderParentRect.anchoredPosition = Vector2.zero;
+                borderParentRect.sizeDelta = Vector2.zero;
+
+                GridPos labelAnchorCell = zone.Cells[0];
+                float bestDistSq = float.MaxValue;
+
+                for (int c = 0; c < zone.Cells.Count; c++)
+                {
+                    GridPos cell = zone.Cells[c];
+                    Vector2 cellLocal = GridToLocalPos(cell) - center;
+                    float distSq = cellLocal.sqrMagnitude;
+                    if (distSq < bestDistSq)
+                    {
+                        bestDistSq = distSq;
+                        labelAnchorCell = cell;
+                    }
+
+                    bool connUp = cellSet.Contains(cell.Up);
+                    bool connDown = cellSet.Contains(cell.Down);
+                    bool connLeft = cellSet.Contains(cell.Left);
+                    bool connRight = cellSet.Contains(cell.Right);
+
+                    float leftExt = connLeft ? connectedHalf : exposedHalf;
+                    float rightExt = connRight ? connectedHalf : exposedHalf;
+                    float topExt = connUp ? connectedHalf : exposedHalf;
+                    float bottomExt = connDown ? connectedHalf : exposedHalf;
+
+                    Vector2 fillCenter = cellLocal + new Vector2((rightExt - leftExt) * 0.5f, (topExt - bottomExt) * 0.5f);
+                    Vector2 fillSize = new Vector2(leftExt + rightExt, topExt + bottomExt);
+
+                    RectTransform fillRect = CreateSolidRect($"DarkCell_{cell.X}_{cell.Y}", overlayRect, VisualPalette.DarkZoneOverlayColor);
+                    fillRect.anchoredPosition = fillCenter;
+                    fillRect.sizeDelta = fillSize;
+                    fills.Add(fillRect.GetComponent<Image>());
+
+                    AddExposedCellBorders(
+                        borderParentRect,
+                        fillCenter,
+                        fillSize,
+                        connUp,
+                        connDown,
+                        connLeft,
+                        connRight,
+                        borderThickness,
+                        frameColor);
+                }
+
+                borderParentRect.SetAsLastSibling();
+
+                // Anchor label on the widest horizontal run containing the cell closest to centroid
+                int runMinX = labelAnchorCell.X;
+                int runMaxX = labelAnchorCell.X;
+                while (cellSet.Contains(new GridPos(runMinX - 1, labelAnchorCell.Y))) runMinX--;
+                while (cellSet.Contains(new GridPos(runMaxX + 1, labelAnchorCell.Y))) runMaxX++;
+                Vector2 runLeft = GridToLocalPos(new GridPos(runMinX, labelAnchorCell.Y)) - center;
+                Vector2 runRight = GridToLocalPos(new GridPos(runMaxX, labelAnchorCell.Y)) - center;
+                Vector2 labelCenter = (runLeft + runRight) * 0.5f;
+                int runCells = runMaxX - runMinX + 1;
+                float labelW = runCells * _cellSize + (runCells - 1) * _cellGap - 8f;
+
+                string overlayLabel = isMultiZone
+                    ? $"DARK #{displayNumber}\nSW #{displayNumber}"
+                    : "LIGHTS OFF\nCLEAR SW";
+                Color textColor = new Color(accentColor.r, accentColor.g, accentColor.b, 0.95f);
+                int fontSize = runCells >= 2 ? 19 : 14;
+                Text text = CreateLabel("DarkLabel", overlayRect, overlayLabel, fontSize, textColor);
+                text.rectTransform.anchorMin = new Vector2(0.5f, 0.5f);
+                text.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                text.rectTransform.anchoredPosition = labelCenter;
+                text.rectTransform.sizeDelta = new Vector2(labelW, _cellSize);
 
                 if (zone.IsLit)
                 {
-                    overlayPanel.gameObject.SetActive(false);
+                    overlayGo.SetActive(false);
                 }
 
                 if (_darkZoneVisuals.TryGetValue(zone.Id, out DarkZoneVisual dzVis))
                 {
-                    dzVis.OverlayImage = overlayImg;
+                    dzVis.OverlayRoot = overlayGo;
+                    dzVis.OverlayCanvasGroup = canvasGroup;
+                    dzVis.OverlayFills = fills;
                     dzVis.OverlayText = text;
                 }
+            }
+        }
+
+        private Vector2 ComputeCellsLocalCenter(IReadOnlyList<GridPos> cells)
+        {
+            Vector2 sum = Vector2.zero;
+            for (int i = 0; i < cells.Count; i++)
+            {
+                sum += GridToLocalPos(cells[i]);
+            }
+            return sum / Mathf.Max(1, cells.Count);
+        }
+
+        private static void AddExposedCellBorders(
+            RectTransform parent,
+            Vector2 fillCenter,
+            Vector2 fillSize,
+            bool connUp,
+            bool connDown,
+            bool connLeft,
+            bool connRight,
+            float thickness,
+            Color borderColor)
+        {
+            float halfW = fillSize.x * 0.5f;
+            float halfH = fillSize.y * 0.5f;
+
+            if (!connUp)
+            {
+                RectTransform edge = CreateSolidRect("EdgeTop", parent, borderColor);
+                edge.anchoredPosition = new Vector2(fillCenter.x, fillCenter.y + halfH - thickness * 0.5f);
+                edge.sizeDelta = new Vector2(fillSize.x, thickness);
+            }
+
+            if (!connDown)
+            {
+                RectTransform edge = CreateSolidRect("EdgeBottom", parent, borderColor);
+                edge.anchoredPosition = new Vector2(fillCenter.x, fillCenter.y - halfH + thickness * 0.5f);
+                edge.sizeDelta = new Vector2(fillSize.x, thickness);
+            }
+
+            if (!connLeft)
+            {
+                RectTransform edge = CreateSolidRect("EdgeLeft", parent, borderColor);
+                edge.anchoredPosition = new Vector2(fillCenter.x - halfW + thickness * 0.5f, fillCenter.y);
+                edge.sizeDelta = new Vector2(thickness, fillSize.y);
+            }
+
+            if (!connRight)
+            {
+                RectTransform edge = CreateSolidRect("EdgeRight", parent, borderColor);
+                edge.anchoredPosition = new Vector2(fillCenter.x + halfW - thickness * 0.5f, fillCenter.y);
+                edge.sizeDelta = new Vector2(thickness, fillSize.y);
             }
         }
 
@@ -786,12 +997,13 @@ namespace CarMatch.Gameplay
             // Platform dips down to fetch the underground floor
             float elapsed = 0f;
             const float dipDuration = 0.18f;
+            Color dipTarget = new Color(0.10f, 0.14f, 0.20f, 1f);
             while (elapsed < dipDuration)
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / dipDuration);
                 vis.PlatformRect.localScale = Vector3.Lerp(Vector3.one, Vector3.one * 0.90f, t);
-                vis.PlatformFill.color = Color.Lerp(VisualPalette.ElevatorPlatformColor, new Color(0.10f, 0.14f, 0.20f, 1f), t);
+                SetImagesColor(vis.PlatformFills, Color.Lerp(VisualPalette.ElevatorPlatformColor, dipTarget, t));
                 yield return null;
             }
 
@@ -814,12 +1026,12 @@ namespace CarMatch.Gameplay
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / riseDuration);
                 vis.PlatformRect.localScale = Vector3.Lerp(Vector3.one * 0.90f, Vector3.one, t);
-                vis.PlatformFill.color = Color.Lerp(VisualPalette.ElevatorBorderColor, VisualPalette.ElevatorPlatformColor, t);
+                SetImagesColor(vis.PlatformFills, Color.Lerp(VisualPalette.ElevatorBorderColor, VisualPalette.ElevatorPlatformColor, t));
                 yield return null;
             }
 
             vis.PlatformRect.localScale = Vector3.one;
-            vis.PlatformFill.color = VisualPalette.ElevatorPlatformColor;
+            SetImagesColor(vis.PlatformFills, VisualPalette.ElevatorPlatformColor);
             RefreshAllCarVisuals();
         }
 
@@ -831,17 +1043,17 @@ namespace CarMatch.Gameplay
             }
             if (vis.SwitchLabel != null)
             {
-                vis.SwitchLabel.text = "LIGHT ON";
+                vis.SwitchLabel.text = vis.IsMultiZone ? $"ON #{vis.DisplayNumber}" : "LIGHT ON";
                 vis.SwitchLabel.color = VisualPalette.SwitchLitColor;
             }
 
-            if (vis.OverlayImage == null) yield break;
+            if (vis.OverlayRoot == null || vis.OverlayCanvasGroup == null) yield break;
 
             // Brief warm light flash then fade out
-            vis.OverlayImage.color = new Color(1f, 0.97f, 0.78f, 0.65f);
+            SetImagesColor(vis.OverlayFills, new Color(1f, 0.97f, 0.78f, 0.72f));
             if (vis.OverlayText != null)
             {
-                vis.OverlayText.text = "LIGHTS ON!";
+                vis.OverlayText.text = vis.IsMultiZone ? $"ZONE #{vis.DisplayNumber} LIT!" : "LIGHTS ON!";
             }
 
             float elapsed = 0f;
@@ -850,20 +1062,28 @@ namespace CarMatch.Gameplay
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
-                Color col = vis.OverlayImage.color;
-                col.a = Mathf.Lerp(0.65f, 0f, t);
-                vis.OverlayImage.color = col;
-                if (vis.OverlayText != null)
-                {
-                    Color tc = vis.OverlayText.color;
-                    tc.a = Mathf.Lerp(1f, 0f, t);
-                    vis.OverlayText.color = tc;
-                }
+                vis.OverlayCanvasGroup.alpha = Mathf.Lerp(1f, 0f, t);
                 yield return null;
             }
 
-            vis.OverlayImage.gameObject.SetActive(false);
+            vis.OverlayCanvasGroup.alpha = 0f;
+            vis.OverlayRoot.SetActive(false);
             RefreshAllCarVisuals();
+        }
+
+        private static void SetImagesColor(List<Image> images, Color color)
+        {
+            if (images == null)
+            {
+                return;
+            }
+            for (int i = 0; i < images.Count; i++)
+            {
+                if (images[i] != null)
+                {
+                    images[i].color = color;
+                }
+            }
         }
 
         private IEnumerator PulseSwitchRoutine(DarkZoneVisual vis)

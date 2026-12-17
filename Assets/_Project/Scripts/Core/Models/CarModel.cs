@@ -88,11 +88,14 @@ namespace CarMatch.Core
     public class ElevatorModel
     {
         private readonly Queue<List<ElevatorCarSpec>> _floors;
+        private readonly List<GridPos> _cells;
+        private readonly HashSet<GridPos> _cellSet;
 
         public int Id { get; }
         public GridPos Origin { get; }
         public int Width { get; }
         public int Height { get; }
+        public IReadOnlyList<GridPos> Cells => _cells;
         public int RemainingFloors => _floors.Count;
 
         public int RemainingCarCount
@@ -108,19 +111,26 @@ namespace CarMatch.Core
             }
         }
 
-        public ElevatorModel(int id, GridPos origin, int width, int height, IEnumerable<List<ElevatorCarSpec>> floors)
+        public ElevatorModel(int id, IEnumerable<GridPos> cells, IEnumerable<List<ElevatorCarSpec>> floors)
         {
             Id = id;
+            _cells = new List<GridPos>(cells);
+            _cellSet = new HashSet<GridPos>(_cells);
+            ZoneShapeHelper.ComputeBounds(_cells, out GridPos origin, out int width, out int height);
             Origin = origin;
             Width = width;
             Height = height;
             _floors = new Queue<List<ElevatorCarSpec>>(floors);
         }
 
+        public ElevatorModel(int id, GridPos origin, int width, int height, IEnumerable<List<ElevatorCarSpec>> floors)
+            : this(id, ZoneShapeHelper.ResolveCells(null, origin.X, origin.Y, width, height), floors)
+        {
+        }
+
         public bool Contains(GridPos pos)
         {
-            return pos.X >= Origin.X && pos.X < Origin.X + Width
-                && pos.Y >= Origin.Y && pos.Y < Origin.Y + Height;
+            return _cellSet.Contains(pos);
         }
 
         public bool TryDequeueFloor(out List<ElevatorCarSpec> floorCars)
@@ -138,23 +148,28 @@ namespace CarMatch.Core
 
     public class DarkZoneModel
     {
+        private readonly List<GridPos> _cells;
+        private readonly HashSet<GridPos> _cellSet;
+
         public int Id { get; }
         public GridPos Origin { get; }
         public int Width { get; }
         public int Height { get; }
+        public IReadOnlyList<GridPos> Cells => _cells;
         public GridPos SwitchPos { get; }
         public bool LockCarsWhileDark { get; }
         public bool IsLit { get; internal set; }
 
         public DarkZoneModel(
             int id,
-            GridPos origin,
-            int width,
-            int height,
+            IEnumerable<GridPos> cells,
             GridPos switchPos,
             bool lockCarsWhileDark)
         {
             Id = id;
+            _cells = new List<GridPos>(cells);
+            _cellSet = new HashSet<GridPos>(_cells);
+            ZoneShapeHelper.ComputeBounds(_cells, out GridPos origin, out int width, out int height);
             Origin = origin;
             Width = width;
             Height = height;
@@ -163,10 +178,20 @@ namespace CarMatch.Core
             IsLit = false;
         }
 
+        public DarkZoneModel(
+            int id,
+            GridPos origin,
+            int width,
+            int height,
+            GridPos switchPos,
+            bool lockCarsWhileDark)
+            : this(id, ZoneShapeHelper.ResolveCells(null, origin.X, origin.Y, width, height), switchPos, lockCarsWhileDark)
+        {
+        }
+
         public bool Contains(GridPos pos)
         {
-            return pos.X >= Origin.X && pos.X < Origin.X + Width
-                && pos.Y >= Origin.Y && pos.Y < Origin.Y + Height;
+            return _cellSet.Contains(pos);
         }
     }
 

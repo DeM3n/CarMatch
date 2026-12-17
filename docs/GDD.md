@@ -28,8 +28,8 @@ Mỗi ô `(x, y)` trên lưới có một trạng thái cơ bản:
 
 Ngoài các ô đơn lẻ, bãi đỗ hỗ trợ hai loại vùng phủ nhiều ô:
 
-- `Elevator`: sàn thang máy kích thước `width` nhân `height` chứa danh sách các tầng hầm `floors`. Khi toàn bộ các ô trên sàn trống sạch, thang máy hạ xuống và đưa loạt xe của tầng tiếp theo lên sàn.
-- `DarkZone`: khu vực mất điện kích thước `width` nhân `height` gắn với một ô công tắc đèn `(switchX, switchY)`. Khi đèn tắt, toàn bộ xe trong vùng tối bị ẩn màu và khóa không cho bấm. Khi ô công tắc trống, đèn bật sáng và mở khóa toàn bộ xe bên trong.
+- `Elevator`: sàn thang máy gồm một hoặc nhiều ô dính liền nhau 4 hướng (hình chữ nhật, chữ L, chữ T...) chứa danh sách các tầng hầm `floors`. Khi toàn bộ các ô thuộc sàn trống sạch, thang máy hạ xuống và đưa loạt xe của tầng tiếp theo lên sàn.
+- `DarkZone`: khu vực mất điện gồm một hoặc nhiều ô dính liền nhau 4 hướng gắn với một ô công tắc đèn `(switchX, switchY)`. Khi đèn tắt, toàn bộ xe trong vùng tối bị ẩn màu và khóa không cho bấm. Khi ô công tắc trống, đèn bật sáng và mở khóa toàn bộ xe bên trong. Một màn có thể chứa nhiều `DarkZone` độc lập, tự động ghép cặp bằng màu và số (`SW #N` ứng với `DARK #N`).
 
 ### 2.2. Luật mở đường và di chuyển xe
 
@@ -75,8 +75,8 @@ Các vật thể khác dùng hình khối nhận diện trực tiếp:
 - Tường là khối xám đậm kẻ sọc chéo, tự nối liền khi đặt cạnh nhau.
 - Thùng gỗ là khối nâu vẽ dấu `X` sáng màu.
 - Đường hầm là khối tối có mũi tên vàng chỉ hướng xuất hầm và con số đếm xe còn lại.
-- Sàn thang máy là khung viền xanh sáng kèm nhãn `ELEV xN` hiển thị số tầng hầm còn lại.
-- Vùng tối phủ lớp đen mờ kèm dòng `LIGHTS OFF`, liên kết với ô viền vàng `LIGHT SW`.
+- Sàn thang máy là khối ghép liền mạch có viền xanh sáng bọc các cạnh ngoài cùng kèm nhãn `ELEV xN` hiển thị số tầng hầm còn lại.
+- Vùng tối phủ lớp đen mờ ghép liền mạch kèm nhãn `LIGHTS OFF` liên kết với ô `LIGHT SW` (khi màn có từ 2 vùng tối trở lên, mỗi cặp dùng màu viền và số riêng `DARK #N` / `SW #N`).
 - Cổng màu có viền và thanh chắn mang đúng màu xe được phép đi qua cùng nhãn `GATE R` hoặc `GATE O`.
 
 ## 4. Thiết kế 5 màn chơi
@@ -137,7 +137,7 @@ Các ý tưởng dưới đây là phần mở rộng tiềm năng cho các màn
 
 Mọi màn chơi lưu dưới dạng file JSON trong `Assets/Resources/Levels/` (`level_01.json` đến `level_05.json`). Khi khởi động, `LevelRepository` gọi `Resources.LoadAll<TextAsset>("Levels")`, phân tích JSON bằng `JsonUtility.FromJson<LevelData>` và sắp xếp tăng dần theo `levelId`.
 
-Để thêm màn thứ 6, chỉ cần đặt thêm file `Assets/Resources/Levels/level_06.json` theo đúng cấu trúc bên dưới. Danh sách chọn màn và nút chuyển màn kế tiếp tự nhận diện màn mới.
+Để thêm màn thứ 6, chỉ cần đặt thêm file `Assets/Resources/Levels/level_06.json` theo đúng cấu trúc bên dưới (hoặc dùng trực tiếp công cụ `Tools/Car Match/Level Designer` trong Unity Editor để vẽ lưới, chạy `Validate & Solve` và xuất file JSON). Danh sách chọn màn và nút chuyển màn kế tiếp tự nhận diện màn mới.
 
 ### 6.2. Cấu trúc JSON của một màn chơi
 
@@ -201,13 +201,14 @@ Tọa độ `(0, 0)` nằm ở góc trên bên trái, `x` tăng sang phải và 
 
 ### 6.3. Kiểm định dữ liệu tự động
 
-Lớp `LevelValidator` kiểm tra màn chơi lúc nạp và qua menu Unity `Tools/Car Match/Validate All Levels`:
+Lớp `LevelValidator` và `LevelSolver` kiểm tra màn chơi lúc nạp, qua menu Unity `Tools/Car Match/Validate All Levels` và trực tiếp trong `Tools/Car Match/Level Designer`:
 
 - Tọa độ mọi thực thể nằm trong lưới và không trùng nhau.
+- Các ô thuộc cùng một `Elevator` hoặc `DarkZone` phải tạo thành một khối liền nhau 4 hướng và không đè lên vùng cùng loại khác.
 - Ô xuất hầm nằm trong lưới và không trùng `Wall`, `Tunnel`, `ColorGate` hay vùng `Elevator`.
 - Công tắc của `DarkZone` khóa tương tác không nằm bên trong chính vùng tối đó.
-- Tổng số xe mỗi màu trên bãi, trong mọi `Tunnel` và trong mọi tầng `Elevator` chia hết cho 3.
-- Bàn chơi lúc mở màn có ít nhất một xe có đường thoát.
+- Tổng số xe mỗi màu trên bãi, trong mọi `Crate` chứa xe, trong mọi `Tunnel` và trong mọi tầng `Elevator` chia hết cho 3.
+- Bàn chơi lúc mở màn có ít nhất một xe có đường thoát và vượt qua bộ giải DFS tự động `LevelSolver`.
 
 ## 7. Kiến trúc phần mềm
 
@@ -224,11 +225,11 @@ Assets/
     │   ├── Core/                     # Pure C# (CarMatch.Core)
     │   │   ├── Models/               # GridPos, CarColor, Direction, CellType, LevelData, CarModel, MoveResult
     │   │   ├── Logic/                # PathFinder, BoardState, TrayController, GameSession
-    │   │   └── Validation/           # LevelValidator
+    │   │   └── Validation/           # LevelValidator, LevelSolver
     │   ├── Data/                     # LevelRepository (CarMatch.Data)
     │   ├── Gameplay/                 # VisualPalette, ProceduralSpriteLibrary, CarView, BoardView, TrayView, GameManager
     │   ├── UI/                       # GameHUD (CarMatch.UI)
-    │   └── Editor/                   # LevelValidatorMenu, MainSceneBuilder (CarMatch.Editor)
+    │   └── Editor/                   # LevelValidatorMenu, LevelDesignerWindow, MainSceneBuilder (CarMatch.Editor)
     └── Tests/
         └── EditMode/                 # PathFinderTests, BoardMechanicsTests, TrayControllerTests, GameSessionTests, LevelValidatorTests, LevelResourcesTests
 ```
@@ -247,4 +248,4 @@ Assets/
 2. Mốc 2 (Hoàn tất): xây dựng tầng `CarMatch.Core` C# thuần, `LevelValidator`, `LevelRepository` và bộ EditMode unit tests.
 3. Mốc 3 (Hoàn tất): thiết kế 5 màn chơi JSON tăng dần độ khó tới `7 × 7` kèm bài test Solver tự động chứng minh cả 5 màn đều hợp lệ và giải được.
 4. Mốc 4 (Hoàn tất): dựng `Main.unity`, tầng Gameplay View, sprite hình học tạo bằng code, hoạt ảnh chạy theo đường BFS vào khay 7 ô và UI đầy đủ.
-5. Mốc 5 (Kế tiếp): thử nghiệm thêm màn 6 không sửa code, xuất bản build WebGL chơi trên trình duyệt, viết `README.md` trả lời 4 câu hỏi và hoàn thiện `docs/AI_LOG.md`.
+5. Mốc 5 (Hoàn tất): kiểm chứng thêm màn 6 không sửa code bằng `Level Designer`, xuất bản build WebGL khung dọc 9:16 cho `itch.io`, viết `README.md` trả lời 4 câu hỏi và hoàn thiện `docs/AI_LOG.md`.

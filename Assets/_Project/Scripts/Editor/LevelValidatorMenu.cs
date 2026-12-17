@@ -22,17 +22,20 @@ namespace CarMatch.Editor
             for (int i = 0; i < levels.Count; i++)
             {
                 LevelData level = levels[i];
-                LevelValidationResult result = LevelValidator.Validate(level);
-                if (result.IsValid)
+                LevelSolveResult solve = LevelSolver.Solve(level);
+                LevelValidationResult result = solve.Validation;
+                if (solve.IsValid && solve.IsSolvable)
                 {
-                    Debug.Log($"[CarMatch] Level {level.levelId} ('{level.levelName}') PASSED validation.");
+                    Debug.Log($"[CarMatch] Level {level.levelId} ('{level.levelName}') PASSED: {solve.Summary}");
                 }
                 else
                 {
                     invalidCount++;
+                    string details = !result.IsValid
+                        ? "\n- " + string.Join("\n- ", result.Errors)
+                        : " " + solve.Summary;
                     Debug.LogError(
-                        $"[CarMatch] Level {level.levelId} ('{level.levelName}') FAILED validation:\n- "
-                        + string.Join("\n- ", result.Errors));
+                        $"[CarMatch] Level {level.levelId} ('{level.levelName}') FAILED:{details}");
                 }
 
                 for (int w = 0; w < result.Warnings.Count; w++)
@@ -43,7 +46,7 @@ namespace CarMatch.Editor
 
             if (invalidCount == 0)
             {
-                Debug.Log($"[CarMatch] All {levels.Count} level(s) are VALID.");
+                Debug.Log($"[CarMatch] All {levels.Count} level(s) are VALID and SOLVABLE.");
             }
         }
     }

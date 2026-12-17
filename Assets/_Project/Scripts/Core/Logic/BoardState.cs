@@ -360,15 +360,25 @@ namespace CarMatch.Core
                 for (int i = 0; i < levelData.elevators.Count; i++)
                 {
                     ElevatorSpawnData data = levelData.elevators[i];
-                    GridPos origin = new GridPos(data.x, data.y);
-                    if (data.width <= 0 || data.height <= 0
-                        || !IsInBounds(origin)
-                        || !IsInBounds(new GridPos(data.x + data.width - 1, data.y + data.height - 1)))
+                    List<GridPos> cells = data.GetResolvedCells();
+                    if (cells.Count == 0)
                     {
                         throw new ArgumentOutOfRangeException(
                             nameof(levelData),
-                            $"Elevator at {origin} ({data.width}x{data.height}) is out of bounds.");
+                            $"Elevator {i + 1} has no cells.");
                     }
+
+                    for (int c = 0; c < cells.Count; c++)
+                    {
+                        if (!IsInBounds(cells[c]))
+                        {
+                            throw new ArgumentOutOfRangeException(
+                                nameof(levelData),
+                                $"Elevator {i + 1} cell {cells[c]} is out of bounds.");
+                        }
+                    }
+
+                    ZoneShapeHelper.ComputeBounds(cells, out GridPos origin, out _, out _);
 
                     var parsedFloors = new List<List<ElevatorCarSpec>>();
                     if (data.floors != null)
@@ -388,7 +398,7 @@ namespace CarMatch.Core
                                             $"Invalid elevator car color '{carData.color}' in elevator {i + 1} floor {f}.");
                                     }
 
-                                    GridPos worldPos = new GridPos(data.x + carData.localX, data.y + carData.localY);
+                                    GridPos worldPos = new GridPos(origin.X + carData.localX, origin.Y + carData.localY);
                                     floorSpecs.Add(new ElevatorCarSpec(worldPos, color, carData.isMystery));
                                 }
                             }
@@ -396,7 +406,7 @@ namespace CarMatch.Core
                         }
                     }
 
-                    _elevators.Add(new ElevatorModel(i + 1, origin, data.width, data.height, parsedFloors));
+                    _elevators.Add(new ElevatorModel(i + 1, cells, parsedFloors));
                 }
             }
 
@@ -405,23 +415,28 @@ namespace CarMatch.Core
                 for (int i = 0; i < levelData.darkZones.Count; i++)
                 {
                     DarkZoneSpawnData data = levelData.darkZones[i];
-                    GridPos origin = new GridPos(data.x, data.y);
+                    List<GridPos> cells = data.GetResolvedCells();
                     GridPos switchPos = new GridPos(data.switchX, data.switchY);
-                    if (data.width <= 0 || data.height <= 0
-                        || !IsInBounds(origin)
-                        || !IsInBounds(new GridPos(data.x + data.width - 1, data.y + data.height - 1))
-                        || !IsInBounds(switchPos))
+                    if (cells.Count == 0 || !IsInBounds(switchPos))
                     {
                         throw new ArgumentOutOfRangeException(
                             nameof(levelData),
-                            $"DarkZone {i + 1} at {origin} ({data.width}x{data.height}) with switch {switchPos} is out of bounds.");
+                            $"DarkZone {i + 1} has no cells or switch {switchPos} is out of bounds.");
+                    }
+
+                    for (int c = 0; c < cells.Count; c++)
+                    {
+                        if (!IsInBounds(cells[c]))
+                        {
+                            throw new ArgumentOutOfRangeException(
+                                nameof(levelData),
+                                $"DarkZone {i + 1} cell {cells[c]} is out of bounds.");
+                        }
                     }
 
                     _darkZones.Add(new DarkZoneModel(
                         i + 1,
-                        origin,
-                        data.width,
-                        data.height,
+                        cells,
                         switchPos,
                         data.lockCarsWhileDark));
                 }
@@ -593,14 +608,12 @@ namespace CarMatch.Core
 
         private bool IsElevatorZoneEmpty(ElevatorModel elevator)
         {
-            for (int dy = 0; dy < elevator.Height; dy++)
+            for (int i = 0; i < elevator.Cells.Count; i++)
             {
-                for (int dx = 0; dx < elevator.Width; dx++)
+                GridPos cell = elevator.Cells[i];
+                if (_grid[cell.X, cell.Y] != CellType.Empty)
                 {
-                    if (_grid[elevator.Origin.X + dx, elevator.Origin.Y + dy] != CellType.Empty)
-                    {
-                        return false;
-                    }
+                    return false;
                 }
             }
 

@@ -168,38 +168,46 @@ namespace CarMatch.Core
                 for (int i = 0; i < level.elevators.Count; i++)
                 {
                     ElevatorSpawnData elevator = level.elevators[i];
-                    if (elevator.width < 1 || elevator.height < 1)
+                    List<GridPos> cells = elevator.GetResolvedCells();
+                    if (cells.Count == 0)
                     {
-                        result.Errors.Add(
-                            $"Elevator {i + 1} at ({elevator.x}, {elevator.y}) has invalid size {elevator.width}x{elevator.height}.");
+                        result.Errors.Add($"Elevator {i + 1} has no cells.");
                         continue;
                     }
 
+                    var localCellSet = new HashSet<GridPos>();
                     bool boundsValid = true;
-                    for (int dy = 0; dy < elevator.height; dy++)
+                    for (int c = 0; c < cells.Count; c++)
                     {
-                        for (int dx = 0; dx < elevator.width; dx++)
+                        GridPos cell = cells[c];
+                        if (!IsInBounds(cell, level.width, level.height))
                         {
-                            GridPos cell = new GridPos(elevator.x + dx, elevator.y + dy);
-                            if (!IsInBounds(cell, level.width, level.height))
-                            {
-                                result.Errors.Add($"Elevator {i + 1} cell {cell} is out of bounds.");
-                                boundsValid = false;
-                                continue;
-                            }
-
-                            if (!elevatorCells.Add(cell))
-                            {
-                                result.Errors.Add($"Elevator {i + 1} overlaps another elevator at {cell}.");
-                            }
-
-                            if (occupied.TryGetValue(cell, out CellType occupant)
-                                && (occupant == CellType.Wall || occupant == CellType.Crate || occupant == CellType.Tunnel || occupant == CellType.ColorGate))
-                            {
-                                result.Errors.Add(
-                                    $"Elevator {i + 1} cell {cell} cannot contain {occupant}.");
-                            }
+                            result.Errors.Add($"Elevator {i + 1} cell {cell} is out of bounds.");
+                            boundsValid = false;
+                            continue;
                         }
+
+                        if (!localCellSet.Add(cell))
+                        {
+                            result.Errors.Add($"Elevator {i + 1} contains duplicate cell {cell}.");
+                            continue;
+                        }
+
+                        if (!elevatorCells.Add(cell))
+                        {
+                            result.Errors.Add($"Elevator {i + 1} overlaps another elevator at {cell}.");
+                        }
+
+                        if (occupied.TryGetValue(cell, out CellType occupant)
+                            && (occupant == CellType.Wall || occupant == CellType.Crate || occupant == CellType.Tunnel || occupant == CellType.ColorGate))
+                        {
+                            result.Errors.Add($"Elevator {i + 1} cell {cell} cannot contain {occupant}.");
+                        }
+                    }
+
+                    if (!ZoneShapeHelper.AreCellsConnected(cells))
+                    {
+                        result.Errors.Add($"Elevator {i + 1} cells must form a single 4-directionally connected shape.");
                     }
 
                     if (!boundsValid)
@@ -207,9 +215,11 @@ namespace CarMatch.Core
                         continue;
                     }
 
+                    ZoneShapeHelper.ComputeBounds(cells, out GridPos origin, out _, out _);
+
                     if (elevator.floors == null || elevator.floors.Count == 0)
                     {
-                        result.Warnings.Add($"Elevator {i + 1} at ({elevator.x}, {elevator.y}) has no underground floors.");
+                        result.Warnings.Add($"Elevator {i + 1} at {origin} has no underground floors.");
                     }
                     else
                     {
@@ -226,19 +236,18 @@ namespace CarMatch.Core
                             for (int c = 0; c < floor.cars.Count; c++)
                             {
                                 ElevatorCarSpawnData car = floor.cars[c];
-                                if (car.localX < 0 || car.localX >= elevator.width
-                                    || car.localY < 0 || car.localY >= elevator.height)
+                                GridPos worldPos = new GridPos(origin.X + car.localX, origin.Y + car.localY);
+                                if (!localCellSet.Contains(worldPos))
                                 {
                                     result.Errors.Add(
-                                        $"Elevator {i + 1} floor {f} car at local ({car.localX}, {car.localY}) is outside {elevator.width}x{elevator.height}.");
+                                        $"Elevator {i + 1} floor {f} car at local ({car.localX}, {car.localY}) -> {worldPos} is outside the elevator shape.");
                                     continue;
                                 }
 
-                                GridPos localPos = new GridPos(car.localX, car.localY);
-                                if (!floorPositions.Add(localPos))
+                                if (!floorPositions.Add(worldPos))
                                 {
                                     result.Errors.Add(
-                                        $"Elevator {i + 1} floor {f} has duplicate car at local {localPos}.");
+                                        $"Elevator {i + 1} floor {f} has duplicate car at local ({car.localX}, {car.localY}).");
                                 }
 
                                 if (!CarColorParser.TryParse(car.color, out CarColor color))
@@ -263,31 +272,40 @@ namespace CarMatch.Core
                 for (int i = 0; i < level.darkZones.Count; i++)
                 {
                     DarkZoneSpawnData zone = level.darkZones[i];
-                    if (zone.width < 1 || zone.height < 1)
+                    List<GridPos> cells = zone.GetResolvedCells();
+                    if (cells.Count == 0)
                     {
-                        result.Errors.Add(
-                            $"DarkZone {i + 1} at ({zone.x}, {zone.y}) has invalid size {zone.width}x{zone.height}.");
+                        result.Errors.Add($"DarkZone {i + 1} has no cells.");
                         continue;
                     }
 
+                    var localCellSet = new HashSet<GridPos>();
                     bool boundsValid = true;
-                    for (int dy = 0; dy < zone.height; dy++)
+                    for (int c = 0; c < cells.Count; c++)
                     {
-                        for (int dx = 0; dx < zone.width; dx++)
+                        GridPos cell = cells[c];
+                        if (!IsInBounds(cell, level.width, level.height))
                         {
-                            GridPos cell = new GridPos(zone.x + dx, zone.y + dy);
-                            if (!IsInBounds(cell, level.width, level.height))
-                            {
-                                result.Errors.Add($"DarkZone {i + 1} cell {cell} is out of bounds.");
-                                boundsValid = false;
-                                continue;
-                            }
-
-                            if (!darkCells.Add(cell))
-                            {
-                                result.Errors.Add($"DarkZone {i + 1} overlaps another dark zone at {cell}.");
-                            }
+                            result.Errors.Add($"DarkZone {i + 1} cell {cell} is out of bounds.");
+                            boundsValid = false;
+                            continue;
                         }
+
+                        if (!localCellSet.Add(cell))
+                        {
+                            result.Errors.Add($"DarkZone {i + 1} contains duplicate cell {cell}.");
+                            continue;
+                        }
+
+                        if (!darkCells.Add(cell))
+                        {
+                            result.Errors.Add($"DarkZone {i + 1} overlaps another dark zone at {cell}.");
+                        }
+                    }
+
+                    if (!ZoneShapeHelper.AreCellsConnected(cells))
+                    {
+                        result.Errors.Add($"DarkZone {i + 1} cells must form a single 4-directionally connected shape.");
                     }
 
                     GridPos switchPos = new GridPos(zone.switchX, zone.switchY);
@@ -304,9 +322,7 @@ namespace CarMatch.Core
                                 $"DarkZone {i + 1} switch {switchPos} cannot be on permanent obstacle {switchOccupant}.");
                         }
 
-                        if (boundsValid && zone.lockCarsWhileDark
-                            && switchPos.X >= zone.x && switchPos.X < zone.x + zone.width
-                            && switchPos.Y >= zone.y && switchPos.Y < zone.y + zone.height)
+                        if (boundsValid && zone.lockCarsWhileDark && localCellSet.Contains(switchPos))
                         {
                             result.Errors.Add(
                                 $"DarkZone {i + 1} has lockCarsWhileDark=true so its switch {switchPos} cannot be inside itself.");

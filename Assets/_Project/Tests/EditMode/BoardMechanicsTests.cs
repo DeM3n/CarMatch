@@ -377,5 +377,120 @@ namespace CarMatch.Tests
             Assert.AreEqual(Direction.Left, tunnel.SpawnDirection);
             Assert.AreEqual(1, tunnel.RemainingCount);
         }
+
+        [Test]
+        public void LShapeElevator_TriggersWhenOnlyItsThreeCellsClearIgnoringNotchCorner()
+        {
+            // L-shape Elevator: (0,0), (1,0), (0,1); notch (1,1) holds a car outside the elevator
+            var level = new LevelData
+            {
+                levelId = 109,
+                levelName = "L-Shape Elevator",
+                width = 3,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 1, color = "Red" },
+                    new CarSpawnData { x = 1, y = 1, color = "Blue" },
+                    new CarSpawnData { x = 2, y = 2, color = "Blue" },
+                    new CarSpawnData { x = 1, y = 2, color = "Blue" }
+                },
+                elevators = new List<ElevatorSpawnData>
+                {
+                    new ElevatorSpawnData
+                    {
+                        x = 0,
+                        y = 0,
+                        width = 2,
+                        height = 2,
+                        cells = new List<CellCoordData>
+                        {
+                            new CellCoordData { x = 0, y = 0 },
+                            new CellCoordData { x = 1, y = 0 },
+                            new CellCoordData { x = 0, y = 1 }
+                        },
+                        floors = new List<ElevatorFloorData>
+                        {
+                            new ElevatorFloorData
+                            {
+                                cars = new List<ElevatorCarSpawnData>
+                                {
+                                    new ElevatorCarSpawnData { localX = 0, localY = 0, color = "Red" },
+                                    new ElevatorCarSpawnData { localX = 1, localY = 0, color = "Red" }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            Assert.IsTrue(LevelValidator.Validate(level).IsValid);
+
+            var session = new GameSession(level);
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(0, 1), out CarModel redOnL));
+            (MoveResult move, _) = session.TrySelectCarImmediate(redOnL.Id);
+
+            // Even though Blue car at (1,1) is still on the board, the 3 L-shape cells are empty -> elevator triggers!
+            Assert.IsTrue(move.Success);
+            Assert.AreEqual(1, move.TriggeredElevators.Count);
+            Assert.AreEqual(2, move.TriggeredElevators[0].SpawnedCars.Count);
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(0, 0), out _));
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(1, 0), out _));
+        }
+
+        [Test]
+        public void LShapeDarkZone_AllowsSwitchInNotchAndOnlyLocksItsOwnCells()
+        {
+            // L-shape DarkZone: (0,0), (1,0), (0,1); switch sits right in the notch (1,1)
+            var level = new LevelData
+            {
+                levelId = 110,
+                levelName = "L-Shape DarkZone",
+                width = 3,
+                height = 3,
+                cars = new List<CarSpawnData>
+                {
+                    new CarSpawnData { x = 0, y = 0, color = "Red" },
+                    new CarSpawnData { x = 1, y = 0, color = "Red" },
+                    new CarSpawnData { x = 1, y = 1, color = "Red" }
+                },
+                darkZones = new List<DarkZoneSpawnData>
+                {
+                    new DarkZoneSpawnData
+                    {
+                        x = 0,
+                        y = 0,
+                        width = 2,
+                        height = 2,
+                        cells = new List<CellCoordData>
+                        {
+                            new CellCoordData { x = 0, y = 0 },
+                            new CellCoordData { x = 1, y = 0 },
+                            new CellCoordData { x = 0, y = 1 }
+                        },
+                        switchX = 1,
+                        switchY = 1,
+                        lockCarsWhileDark = true
+                    }
+                }
+            };
+
+            LevelValidationResult val = LevelValidator.Validate(level);
+            Assert.IsTrue(val.IsValid, string.Join("; ", val.Errors));
+
+            var session = new GameSession(level);
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(1, 1), out CarModel switchCar));
+            Assert.IsTrue(session.Board.TryGetBoardCarAt(new GridPos(0, 0), out CarModel darkCar));
+            Assert.IsFalse(switchCar.IsHiddenByDarkZone);
+            Assert.IsTrue(switchCar.IsMovable);
+            Assert.IsTrue(darkCar.IsHiddenByDarkZone);
+            Assert.IsFalse(darkCar.IsMovable);
+
+            (MoveResult move, _) = session.TrySelectCarImmediate(switchCar.Id);
+            Assert.IsTrue(move.Success);
+            Assert.AreEqual(1, move.LitDarkZones.Count);
+            Assert.IsFalse(darkCar.IsHiddenByDarkZone);
+            Assert.IsTrue(darkCar.IsMovable);
+        }
     }
 }
